@@ -71,7 +71,8 @@ struct ContentView: View {
                             direction: settings.scrollDirection,
                             speed: settings.scrollSpeed,
                             fill: CGFloat(settings.scrollSizeInUse),
-                            gradient: gradient
+                            gradient: gradient,
+                            sharpEmoji: settings.sharpEmoji
                         )
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .contentShape(Rectangle())
@@ -86,7 +87,8 @@ struct ContentView: View {
                             speed: settings.scrollSpeed,
                             sizeScale: settings.scrollSizeInUse,
                             keepsRows: settings.panKeepsRows,
-                            gradient: settings.gradient
+                            gradient: settings.gradient,
+                            sharpEmoji: settings.sharpEmoji
                         )
                         .id(settings.scrollDirection) // Start again from the edge when the direction changes
                         .foregroundColor(textColor)
@@ -101,7 +103,8 @@ struct ContentView: View {
                             weight: settings.weight,
                             fill: CGFloat(settings.fillPercent) / 100,
                             color: textColor,
-                            gradient: settings.gradient
+                            gradient: settings.gradient,
+                            sharpEmoji: settings.sharpEmoji
                         )
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .contentShape(Rectangle())

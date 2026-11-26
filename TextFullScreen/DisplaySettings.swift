@@ -11,6 +11,9 @@ struct DisplaySettings: nonisolated DynamicProperty {
     @AppStorage("textFont") var font: TextFont = .standard
     @AppStorage("textWeight") var weight: TextWeight = .black
     @AppStorage("textColor") var color: TextColor = .black
+    /// On: emoji are drawn with Twemoji, a vector emoji font, so they stay sharp however big they
+    /// get. Off: Apple's emoji, which are pictures that blur when stretched to full screen.
+    @AppStorage("sharpEmoji") var sharpEmoji = true
     /// The color pad's saved-color squares, in order; nil is an empty square. Stored separated by ";".
     @AppStorage("colorSlots") private var colorSlotsRaw = ""
     /// Colors saved by an earlier version, which kept a plain list. Moved into the squares on first use.
@@ -283,7 +286,8 @@ struct DisplaySettings: nonisolated DynamicProperty {
             gradientRepeats: gradientRepeats, gradientShadesBetween: gradientShadesBetween,
             gradientColors: gradientColorsRaw,
             gradientPad: gradientPadRaw, gradientOpacity: gradientOpacity, gradientTexture: gradientTexture.rawValue,
-            gradientTextureAmount: gradientTextureAmount, appScheme: appScheme.rawValue
+            gradientTextureAmount: gradientTextureAmount, appScheme: appScheme.rawValue,
+            sharpEmoji: sharpEmoji
         )
         guard let data = try? JSONEncoder().encode(current) else { return }
         setSlotJSON(String(decoding: data, as: UTF8.self), slot)
@@ -321,6 +325,8 @@ struct DisplaySettings: nonisolated DynamicProperty {
         if let value = saved.gradientTexture.flatMap(GradientTexture.init(rawValue:)) { gradientTexture = value }
         if let value = saved.gradientTextureAmount { gradientTextureAmount = value }
         if let value = saved.appScheme.flatMap(AppScheme.init(rawValue:)) { appScheme = value }
+        // Slots saved before this choice existed get sharp emoji, the default
+        sharpEmoji = saved.sharpEmoji ?? true
     }
 
     /// Puts every setting back to how the app first starts, and removes all saved colors.
@@ -352,6 +358,7 @@ struct DisplaySettings: nonisolated DynamicProperty {
         gradientTexture = .grain
         gradientTextureAmount = 0
         appScheme = .auto
+        sharpEmoji = true
         dropConvertsMarkdown = true
     }
 
@@ -415,6 +422,8 @@ nonisolated struct SavedSettings: Codable, Sendable {
     var gradientTexture: String?
     var gradientTextureAmount: Double?
     var appScheme: String?
+    /// Nil in slots saved before this choice existed.
+    var sharpEmoji: Bool?
 
     /// How many saved colors the slot holds, if it holds them.
     var savedColorCount: Int? {

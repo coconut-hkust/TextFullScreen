@@ -81,6 +81,8 @@ struct SettingsView: View {
 
             savedSection
 
+            othersSection
+
             aboutSection
         }
         .formStyle(.grouped)
@@ -527,23 +529,33 @@ struct SettingsView: View {
         }
     }
 
-    /// The appearance, the app's version, where its code lives, its licence, who made it and where to send ideas.
+    /// Emoji style, appearance and whether Settings explains each feature.
+    private var othersSection: some View {
+        Section {
+            Toggle("Sharp emoji", isOn: settings.$sharpEmoji)
+            appearancePicker
+            Toggle("Show descriptions", isOn: settings.$showsDescriptions)
+        } header: {
+            Text("Others")
+        } footer: {
+            descriptionText("Sharp emoji draws emoji in the Twemoji style, which stays sharp at any size. Off uses Apple's emoji, which blur when stretched to full screen.")
+        }
+    }
+
+    /// The app's version, where its code lives, its licence, who made it and where to send ideas.
     private var aboutSection: some View {
         Section {
-            appearancePicker
-
-            Toggle("Show descriptions", isOn: settings.$showsDescriptions)
-
             LabeledContent("Version", value: appVersion)
 
             aboutLink("Source Code on GitHub", systemImage: "chevron.left.forwardslash.chevron.right", url: supportURL)
             aboutLink("Licence: PolyForm Noncommercial 1.0.0", systemImage: "doc.text", url: licenseURL)
+            aboutLink("Emoji: Twemoji, CC BY 4.0", systemImage: "face.smiling", url: emojiCreditsURL)
             aboutLink("Developer: coconut-hkust", systemImage: "person.crop.circle", url: developerURL)
             aboutLink("Send Feedback or Ideas", systemImage: "lightbulb", url: feedbackURL)
         } header: {
             Text("About")
         } footer: {
-            Text("Copyright 2026 coconut-hkust. Free for noncommercial use; commercial use needs permission from the author. Feedback opens a short Google Form; no account needed.")
+            Text("Copyright 2026 coconut-hkust. Free for noncommercial use; commercial use needs permission from the author. Emoji graphics by Twemoji (Twitter), CC BY 4.0, drawn with Mozilla's Twemoji font. Feedback opens a short Google Form; no account needed.")
         }
     }
 

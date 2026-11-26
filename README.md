@@ -12,6 +12,7 @@ Runs on **iPhone, iPad and Mac** from one SwiftUI project.
 - **Colours and gradients.** The app has its own colour pad, a grid of saved colours, and gradient text with direction, style and repeat options.
 - **Wallpaper.** Put a photo, a plain colour or a gradient behind the text. Photos are cropped and zoomed to your screen's shape; colours and gradients can be saved as tiles and downloaded as screen-sized pictures.
 - **Drop or paste text.** Drag text or a text file from another app onto the window to show it. Markdown can be turned into plain text automatically.
+- **Sharp emoji.** Emoji are drawn with a vector emoji font (Twemoji), so they stay crisp at full-screen size. Switch it off in Settings for Apple's emoji.
 - **Dark Mode.** A black page with white text, following the system or set to Light or Dark in Settings.
 - **Saved settings.** Three slots store a full look (font, colours, sizes), plus a Default Settings row.
 - **Liquid Glass app icon.**
@@ -52,3 +53,5 @@ To report a bug with details or screenshots, you can also [open an issue](https:
 ## Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, change and share this software for any **noncommercial** purpose. Commercial use is not allowed without separate permission from the author.
+
+The app bundles the Twemoji Mozilla emoji font for sharp emoji. Emoji graphics by [Twemoji](https://github.com/twitter/twemoji) (Twitter), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); font by Mozilla, Apache 2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

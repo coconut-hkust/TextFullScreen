@@ -47,6 +47,8 @@ let supportURL = URL(string: "https://github.com/coconut-hkust/TextFullScreen")!
 
 /// The app's licence text on GitHub.
 let licenseURL = URL(string: "https://github.com/coconut-hkust/TextFullScreen/blob/main/LICENSE.md")!
+/// Credits and licences for the bundled Twemoji emoji font.
+let emojiCreditsURL = URL(string: "https://github.com/coconut-hkust/TextFullScreen/blob/main/THIRD_PARTY_NOTICES.md")!
 
 /// The developer's GitHub profile.
 let developerURL = URL(string: "https://github.com/coconut-hkust")!

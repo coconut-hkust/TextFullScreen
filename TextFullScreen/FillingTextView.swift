@@ -19,6 +19,8 @@ struct FillingTextView: View {
     var gradient: TextGradient? = nil
     /// The text grows no larger than this font size, even when the screen has room; nil for no limit.
     var maxFontSize: CGFloat? = nil
+    /// Draws emoji with the bundled vector emoji font, so they stay sharp at any size.
+    var sharpEmoji = false
 
     @Environment(\.fontResolutionContext) private var fontContext
 
@@ -30,6 +32,7 @@ struct FillingTextView: View {
                 in: CGSize(width: size.width * fill, height: size.height * fill),
                 characterColors: gradient?.characterColors(for: text),
                 maxFontSize: maxFontSize,
+                sharpEmoji: sharpEmoji,
                 makeFont: { font.font(size: $0, weight: weight).resolve(in: fontContext).ctFont }
             ) else { return }
             context.withCGContext { cg in
@@ -73,7 +76,7 @@ private struct FittedLayout {
     /// - Parameter characterColors: a color for each `Character` of `text` (nil keeps the drawing
     ///   color), or nil to draw all of it in the drawing color.
     init?(text: String, in screen: CGSize, characterColors: [TextColor?]? = nil,
-          maxFontSize: CGFloat? = nil, makeFont: (CGFloat) -> CTFont) {
+          maxFontSize: CGFloat? = nil, sharpEmoji: Bool = false, makeFont: (CGFloat) -> CTFont) {
         guard screen.width > 1, screen.height > 1 else { return nil }
 
         let paragraphs = Self.paragraphs(of: text, colors: characterColors)
@@ -86,7 +89,7 @@ private struct FittedLayout {
         for _ in 0..<26 {
             let size = (low + high) / 2
             let font = makeFont(size)
-            if let candidate = Self.layout(paragraphs, font: font, screen: screen) {
+            if let candidate = Self.layout(paragraphs, font: font, sharpEmoji: sharpEmoji, screen: screen) {
                 best = candidate
                 low = size
             } else {
@@ -130,7 +133,7 @@ private struct FittedLayout {
     }
 
     /// Lays the text out at `font`, one row per line of text, or returns nil if it doesn't fit on screen.
-    private static func layout(_ paragraphs: [NSAttributedString], font: CTFont, screen: CGSize) -> FittedLayout? {
+    private static func layout(_ paragraphs: [NSAttributedString], font: CTFont, sharpEmoji: Bool, screen: CGSize) -> FittedLayout? {
         let lineHeight = CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)
         let fontKey = NSAttributedString.Key(kCTFontAttributeName as String)
 
@@ -141,12 +144,18 @@ private struct FittedLayout {
         for paragraph in paragraphs {
             let withFont = NSMutableAttributedString(attributedString: paragraph)
             withFont.addAttribute(fontKey, value: font, range: NSRange(location: 0, length: withFont.length))
+            if sharpEmoji { SharpEmoji.apply(to: withFont, size: CTFontGetSize(font)) }
             let ctLine = CTLineCreateWithAttributedString(withFont as CFAttributedString)
             let advance = CGFloat(CTLineGetTypographicBounds(ctLine, nil, nil, nil)) - CGFloat(CTLineGetTrailingWhitespaceWidth(ctLine))
             let origin = CGPoint(x: -advance / 2, y: baseline) // Centered on x = 0
             lines.append(Line(ctLine: ctLine, origin: origin))
 
-            let glyphs = CTLineGetBoundsWithOptions(ctLine, .useGlyphPathBounds)
+            var glyphs = CTLineGetBoundsWithOptions(ctLine, .useGlyphPathBounds)
+            if sharpEmoji {
+                // Twemoji's emoji have no glyph outlines, so their drawn area is measured apart
+                let emoji = SharpEmoji.drawnBounds(of: ctLine)
+                if !emoji.isNull { glyphs = glyphs.isNull || glyphs.isEmpty ? emoji : glyphs.union(emoji) }
+            }
             if !glyphs.isNull, !glyphs.isEmpty {
                 ink = ink.union(glyphs.offsetBy(dx: origin.x, dy: origin.y))
             }

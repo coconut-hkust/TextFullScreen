@@ -21,6 +21,8 @@ struct ScrollingTextView: View {
     var keepsRows = false
     /// Paints the text with a gradient when set. The plain color comes from `foregroundColor`.
     var gradient: TextGradient? = nil
+    /// Draws emoji with the bundled vector emoji font, so they stay sharp at any size.
+    var sharpEmoji = false
 
     @Environment(\.fontResolutionContext) private var fontContext
     /// The laid-out size of the moving text, which sets how far it travels before starting over.
@@ -44,7 +46,7 @@ struct ScrollingTextView: View {
                 ? screen.width + textSize.width
                 : screen.height + textSize.height
 
-            let styled = styledText(displayText)
+            let styled = styledText(displayText, fontSize: fontSize)
 
             TimelineView(.animation) { timeline in
                 let travelled = clock.distance(at: timeline.date, speed: pointsPerSecond, loopLength: loopLength)
@@ -70,11 +72,17 @@ struct ScrollingTextView: View {
     }
 
     /// The text with each character or word colored, if the gradient does that.
-    private func styledText(_ string: String) -> Text {
+    private func styledText(_ string: String, fontSize: CGFloat) -> Text {
         if let gradient, gradient.style != .whole {
-            Text(gradient.attributedString(string))
+            var attributed = gradient.attributedString(string)
+            if sharpEmoji { SharpEmoji.apply(to: &attributed, size: fontSize) }
+            return Text(attributed)
+        } else if sharpEmoji {
+            var attributed = AttributedString(string)
+            SharpEmoji.apply(to: &attributed, size: fontSize)
+            return Text(attributed)
         } else {
-            Text(verbatim: string)
+            return Text(verbatim: string)
         }
     }
 
@@ -257,12 +265,14 @@ struct FlowingGradientTextView: View {
     /// The share of the screen's width and height the text may fill at most.
     let fill: CGFloat
     let gradient: TextGradient
+    var sharpEmoji = false
 
     @State private var clock = FlowClock()
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            FillingTextView(text: text, font: font, weight: weight, fill: fill, gradient: flowing(at: timeline.date))
+            FillingTextView(text: text, font: font, weight: weight, fill: fill, gradient: flowing(at: timeline.date),
+                            sharpEmoji: sharpEmoji)
         }
     }
 

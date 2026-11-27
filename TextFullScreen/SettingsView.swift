@@ -1,13 +1,49 @@
 import SwiftUI
 
-/// The app's settings: the typeface, and whether text that doesn't fit shrinks or scrolls.
-/// On macOS this fills the Settings window (⌘,). On iPhone and iPad, `SettingsButton` shows it in a sheet.
+/// The app's settings, on two pages: General (font, colors, size, moving, saved settings) and
+/// Advanced (wallpaper, dropped text and the extra features). On macOS this fills the Settings
+/// window (⌘,), with a tab for each page. On iPhone and iPad, `SettingsButton` shows it in a sheet,
+/// where an Advanced row opens the second page.
 struct SettingsView: View {
+    #if os(macOS)
+    @AppStorage("settingsTab") private var tab = SettingsTab.general
+    #endif
+
+    var body: some View {
+        #if os(macOS)
+        TabView(selection: $tab) {
+            Tab("General", systemImage: "gearshape", value: SettingsTab.general) {
+                GeneralSettingsView()
+            }
+            Tab("Advanced", systemImage: "wand.and.sparkles", value: SettingsTab.advanced) {
+                AdvancedSettingsView()
+            }
+        }
+        // A set height, with the settings scrolling inside it. The window can be dragged taller or shorter.
+        .frame(width: 460)
+        .frame(minHeight: 360, idealHeight: 620, maxHeight: .infinity)
+        #else
+        GeneralSettingsView()
+        #endif
+    }
+}
+
+/// The two pages of the settings.
+enum SettingsTab: String {
+    case general, advanced
+}
+
+extension EnvironmentValues {
+    /// Closes the settings sheet on iPhone and iPad, for the Done button on pages pushed inside it.
+    @Entry var closeSettings: (() -> Void)? = nil
+}
+
+/// The first page of the settings: the typeface, colors, size, moving, saved settings and the rest.
+struct GeneralSettingsView: View {
     private var settings = DisplaySettings()
     @State private var isColorPadShown = false
     @State private var isGradientPadShown = false
     @State private var isConfirmingDefaults = false
-    @State private var showsAllWallpapers = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -75,24 +111,35 @@ struct SettingsView: View {
 
             scrollingSection
 
-            wallpaperSection
-
-            droppedTextSection
-
             savedSection
 
             othersSection
+
+            #if !os(macOS)
+            advancedLink
+            #endif
 
             aboutSection
         }
         .formStyle(.grouped)
         .appAppearance(settings.appScheme)
-        #if os(macOS)
-        // A set height, with the settings scrolling inside it. The window can be dragged taller or shorter.
-        .frame(width: 460)
-        .frame(minHeight: 360, idealHeight: 620, maxHeight: .infinity)
-        #endif
     }
+
+    #if !os(macOS)
+    /// Opens the Advanced page. (On the Mac it's a tab of the Settings window instead.)
+    private var advancedLink: some View {
+        Section {
+            NavigationLink {
+                AdvancedSettingsView()
+                    .navigationTitle("Advanced")
+            } label: {
+                Label("Advanced", systemImage: "wand.and.sparkles")
+            }
+        } footer: {
+            descriptionText("Wallpaper and Mirror, dropped text, text effects and animations, GIF export, shortcuts, and joining devices into one banner.")
+        }
+    }
+    #endif
 
     /// Automatic, Light or Dark, for the whole app. Also set with the buttons on the gradient pad.
     private var appearancePicker: some View {
@@ -241,66 +288,6 @@ struct SettingsView: View {
         } footer: {
             descriptionText(movingFooter)
         }
-    }
-
-    /// The Wallpaper switch, and below it while it's on: Add Photo… and the photos added so far.
-    private var wallpaperSection: some View {
-        Section {
-            Toggle("Wallpaper", isOn: settings.$wallpaperEnabled)
-
-            if settings.wallpaperEnabled {
-                WallpaperPicker(showsAll: $showsAllWallpapers)
-
-                if settings.wallpaperID == WallpaperBackground.gradientID {
-                    Picker("Direction", selection: settings.$wallpaperGradientDirection) {
-                        ForEach(GradientDirection.allCases) { direction in
-                            Text(direction.displayName)
-                                .accessibilityLabel(direction.accessibilityName)
-                                .tag(direction)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-            }
-        } header: {
-            HStack {
-                Text("Wallpaper")
-                Spacer()
-                let count = settings.wallpapers.count + settings.wallpaperFills.count
-                if settings.wallpaperEnabled && count > 3 {
-                    Button(showsAllWallpapers ? "Show Less" : "Show All (\(count))") {
-                        withAnimation(.easeInOut(duration: 0.2)) { showsAllWallpapers.toggle() }
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .textCase(nil)
-                }
-            }
-        } footer: {
-            descriptionText(wallpaperFooter)
-        }
-    }
-
-    /// What happens to text dragged onto the main window from another app.
-    private var droppedTextSection: some View {
-        Section {
-            Toggle("Convert Markdown to plain text", isOn: settings.$dropConvertsMarkdown)
-        } header: {
-            Text("Dropped Text")
-        } footer: {
-            descriptionText(settings.dropConvertsMarkdown
-                 ? "Drag selected text or a text file from another app onto the big text to show it. Markdown that's dropped or pasted (a .md file, or text with # headings, **bold**, [links] and the like) loses its formatting symbols and shows as plain words. Code and escaped symbols are kept."
-                 : "Drag selected text or a text file from another app onto the big text to show it. Dropped or pasted Markdown is shown exactly as written, symbols and all.")
-        }
-    }
-
-    private var wallpaperFooter: String {
-        guard settings.wallpaperEnabled else { return "Shows a photo, a color or a gradient behind the text, in place of the plain background." }
-        #if os(macOS)
-        return "Click a tile to use it; Color and Gradient open their pads, and right-clicking either one saves it as a tile of its own or downloads it as a picture the size of your screen. Right-click a photo to crop and zoom it again, or any saved tile to remove it. To add a photo, click Add Photo… or drop a picture on it."
-        #else
-        return "Tap a tile to use it; Color and Gradient open their pads, and touching and holding either one saves it as a tile of its own or downloads it as a picture the size of your screen. Touch and hold a photo to crop and zoom it again, or any saved tile to remove it."
-        #endif
     }
 
     private var movingFooter: String {
@@ -653,6 +640,7 @@ struct SettingsButton<Label: View>: View {
                 NavigationStack {
                     SettingsView()
                         .navigationTitle("Settings")
+                        .environment(\.closeSettings, { isPresented = false })
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isPresented = false }

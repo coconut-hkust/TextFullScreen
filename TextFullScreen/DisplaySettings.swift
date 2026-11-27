@@ -246,6 +246,7 @@ struct DisplaySettings: nonisolated DynamicProperty {
         switch wallpaperID {
         case WallpaperBackground.colorID: return .color(wallpaperColor)
         case WallpaperBackground.gradientID: return wallpaperGradient.map(WallpaperBackground.gradient)
+        case WallpaperBackground.cameraID: return .camera
         default:
             if let fill = wallpaperFills.first(where: { $0.id.uuidString == wallpaperID }) { return fill.background }
             return selectedWallpaper.map(WallpaperBackground.photo)

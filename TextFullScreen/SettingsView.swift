@@ -35,7 +35,14 @@ enum SettingsTab: String {
 
 extension EnvironmentValues {
     /// Closes the settings sheet on iPhone and iPad, for the Done button on pages pushed inside it.
-    @Entry var closeSettings: (() -> Void)? = nil
+    @Entry var closeSettings: CloseSettingsAction? = nil
+}
+
+/// Closes the settings sheet. Always counts as equal, so passing a new one down doesn't redraw the pages.
+struct CloseSettingsAction: Equatable {
+    let close: () -> Void
+    func callAsFunction() { close() }
+    static func == (lhs: Self, rhs: Self) -> Bool { true }
 }
 
 /// The first page of the settings: the typeface, colors, size, moving, saved settings and the rest.
@@ -640,7 +647,7 @@ struct SettingsButton<Label: View>: View {
                 NavigationStack {
                     SettingsView()
                         .navigationTitle("Settings")
-                        .environment(\.closeSettings, { isPresented = false })
+                        .environment(\.closeSettings, CloseSettingsAction { isPresented = false })
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isPresented = false }

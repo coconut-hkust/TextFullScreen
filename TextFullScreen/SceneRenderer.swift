@@ -278,9 +278,9 @@ struct SceneRenderer {
     private func drawReflection(_ ctx: inout GraphicsContext, pass: TextPass) {
         let floor = pass.origin.y + layout.inkBounds.maxY + em * 0.04
         let fadeHeight = layout.inkBounds.height * 0.75
-        let bands = 14
+        let bands = 36
         let bandHeight = fadeHeight / CGFloat(bands)
-        let amplitude = em * 0.022
+        let amplitude = em * 0.018
         ctx.drawLayer { layer in
             layer.opacity = 0.4
             // Fade out with distance below the floor
@@ -293,8 +293,8 @@ struct SceneRenderer {
                 let top = floor + CGFloat(band) * bandHeight
                 let depth = (CGFloat(band) + 0.5) / CGFloat(bands)
                 var strip = layer
-                strip.clip(to: Path(CGRect(x: -canvasSize.width, y: top - 0.5, width: canvasSize.width * 3, height: bandHeight + 1)))
-                strip.translateBy(x: amplitude * depth * CGFloat(sin(Double(band) * 0.9 - t * 2.4)), y: 0)
+                strip.clip(to: Path(CGRect(x: -canvasSize.width, y: top - 1, width: canvasSize.width * 3, height: bandHeight + 2)))
+                strip.translateBy(x: amplitude * depth * CGFloat(sin(Double(band) * 0.32 - t * 2.4)), y: 0)
                 strip.translateBy(x: 0, y: floor)
                 strip.scaleBy(x: 1, y: -1)
                 strip.translateBy(x: 0, y: -floor)

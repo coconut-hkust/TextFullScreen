@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import CoreGraphics
 
 /// Asks the main window to do something when the app is opened from outside: a Siri or Shortcuts
 /// action, a Home Screen quick action, a Lock Screen or Control Center control, a widget, or a
@@ -19,6 +20,10 @@ final class AppRouter {
     }
 
     var pending: Action?
+
+    /// What the main window shows now, and its size in points, for Export as GIF in Settings.
+    var currentScene: TextScene?
+    var displaySize: CGSize = .zero
 
     /// The UserDefaults key the last shown text is kept under, for `lastText`.
     nonisolated static let lastTextKey = "lastText"

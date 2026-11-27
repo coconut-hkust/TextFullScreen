@@ -23,6 +23,8 @@ struct ContentView: View {
     @State private var isFullScreen: Bool = true // iPhone and iPad apps always fill the screen, so they get the full-screen look
     #endif
     @Environment(\.colorScheme) private var colorScheme
+    @State private var zoomAtPinchStart: Double?
+    private var banner = BannerSession.shared
     /// Font and scrolling preferences, shared with the Settings window.
     private var settings = DisplaySettings()
 
@@ -42,7 +44,7 @@ struct ContentView: View {
             // 2. Main Content (The Large Text)
             GeometryReader { geometry in
                 ZStack {
-                    if text.isEmpty {
+                    if text.isEmpty && !banner.isActive {
                         // The placeholder, centered by its drawn letters (from the top of "T" to the
                         // bottom of "g"), so there's as much space above it as below. Centering a
                         // Text by its line boxes left it low, as they hold room above capitals and
@@ -62,6 +64,11 @@ struct ContentView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { isFocused = false }
                         #endif
+                    } else if banner.isActive, let slice = banner.localSlice {
+                        bannerSlice(slice)
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: toggleInputPanel)
                     } else if let scene = currentScene {
                         // The text, fitted or moving, with its effects and animations
                         SceneView(scene: scene)
@@ -71,6 +78,10 @@ struct ContentView: View {
                             .onTapGesture(perform: toggleInputPanel)
                     }
                 }
+            }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                AppRouter.shared.displaySize = size
+                banner.updateLocalScreen(points: size)
             }
             #if !os(macOS)
             // Measure from the very top of the screen (above the camera) to the very bottom (below
@@ -82,7 +93,24 @@ struct ContentView: View {
             .environment(\.colorScheme, textColorScheme)
 
             // 3. The Floating Glass Input Panel
-            if isInputVisible {
+            if isInputVisible, case .joined(let hostName) = banner.role {
+                // A device showing someone else's banner has no text of its own to type
+                VStack {
+                    Spacer()
+                    HStack(spacing: 12) {
+                        Label("Showing \(hostName)'s banner", systemImage: "rectangle.split.3x1")
+                            .lineLimit(1)
+                        Button("Leave") { banner.leave() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 40)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .zIndex(2)
+            } else if isInputVisible {
                 VStack {
                     Spacer() // Push to bottom
                     
@@ -169,6 +197,30 @@ struct ContentView: View {
             if isDropTargeted { dropHighlight }
         }
         .appAppearance(settings.appScheme)
+        // Pinch to zoom the Mirror camera
+        .simultaneousGesture(MagnifyGesture()
+            .onChanged { value in
+                #if os(iOS) || os(macOS)
+                guard settings.activeBackground?.isCamera == true else { return }
+                let camera = MirrorCamera.shared
+                if zoomAtPinchStart == nil { zoomAtPinchStart = camera.zoom }
+                camera.zoom = min(max((zoomAtPinchStart ?? 1) * value.magnification, 1), camera.maxZoom)
+                #endif
+            }
+            .onEnded { _ in zoomAtPinchStart = nil })
+        // Settings' Export as GIF draws what's shown here; joined devices are sent it too
+        .onChange(of: currentScene, initial: true) { _, scene in
+            AppRouter.shared.currentScene = scene
+            if banner.role == .hosting, let scene, let data = try? JSONEncoder().encode(scene) {
+                banner.publish(scene: data)
+            }
+        }
+        .onChange(of: banner.devices) {
+            // Someone joined: send them the scene
+            if banner.role == .hosting, let scene = currentScene, let data = try? JSONEncoder().encode(scene) {
+                banner.publish(scene: data)
+            }
+        }
         // Shortcuts, controls, widgets and textfullscreen:// links
         .onChange(of: AppRouter.shared.pending, initial: true) { _, action in perform(action) }
         // Kept for Show Last Text
@@ -244,6 +296,39 @@ struct ContentView: View {
             gradient: settings.gradient, sharpEmoji: settings.sharpEmoji, mode: mode,
             effects: settings.effects, pageIsDark: isDark
         )
+    }
+
+    /// This screen's part of a banner shared with other devices: the host's text, laid out on one
+    /// canvas as wide as all the screens together, moving on the host's clock.
+    @ViewBuilder
+    private func bannerSlice(_ slice: BannerSlice) -> some View {
+        let perMillimetre = banner.localDevice.pointsPerMillimetre
+        let scene: TextScene? = banner.role == .hosting
+            ? currentScene
+            : banner.scene.flatMap { try? JSONDecoder().decode(TextScene.self, from: $0) }
+        ZStack {
+            if let scene {
+                SceneView(
+                    scene: scene,
+                    timing: .shared { date in
+                        let time = banner.sharedTime(at: date)
+                        return SceneFrame(effectTime: time * scene.effects.speed, motionTime: time * scene.motionSpeed)
+                    },
+                    viewport: SceneViewport(
+                        canvasSize: CGSize(width: slice.canvasSize.width * perMillimetre, height: slice.canvasSize.height * perMillimetre),
+                        origin: CGPoint(x: slice.origin.x * perMillimetre, y: slice.origin.y * perMillimetre)
+                    )
+                )
+            }
+            if banner.showsNumbers {
+                Text("\(slice.index + 1)")
+                    .font(.system(size: 220, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(40)
+                    .background(Circle().fill(Color.accentColor))
+                    .minimumScaleFactor(0.2)
+            }
+        }
     }
 
     /// Carries out an action from a shortcut, control, widget or link.

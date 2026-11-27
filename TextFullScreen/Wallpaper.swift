@@ -33,6 +33,8 @@ enum WallpaperBackground {
     case photo(Wallpaper)
     case color(TextColor)
     case gradient(TextGradient)
+    /// Mirror mode: the live camera.
+    case camera
 
     var isPhoto: Bool {
         if case .photo = self { return true }
@@ -42,6 +44,7 @@ enum WallpaperBackground {
     /// Stand-ins for a photo's id in `DisplaySettings.wallpaperID`, for the color and gradient tiles.
     static let colorID = "color"
     static let gradientID = "gradient"
+    static let cameraID = "camera"
 }
 
 /// A color or gradient saved as a wallpaper tile of its own. Exactly one of `color` and
@@ -98,6 +101,17 @@ struct WallpaperBackgroundView<Placeholder: View>: View {
                 placeholder()
                 GradientFillView(gradient: gradient).opacity(gradient.alpha)
             }
+        case .camera:
+            #if os(iOS) || os(macOS)
+            if thumbnail {
+                // Tiles show a symbol; only the main screen runs the camera
+                Color(white: 0.12).overlay { Image(systemName: "camera.fill").foregroundStyle(.white.opacity(0.7)) }
+            } else {
+                MirrorCameraView()
+            }
+            #else
+            placeholder()
+            #endif
         }
     }
 }
@@ -123,7 +137,7 @@ struct ExportedWallpaper: Identifiable {
     init?(_ background: WallpaperBackground, dark: Bool) {
         let name: String
         switch background {
-        case .photo: return nil // Photos are the user's own pictures already
+        case .photo, .camera: return nil // Photos are the user's own pictures already
         case .color(let color): name = "Wallpaper \(color.hex.dropFirst())"
         case .gradient: name = "Wallpaper Gradient"
         }
@@ -454,6 +468,7 @@ struct WallpaperPicker: View {
     @State private var isColorPadShown = false
     @State private var isGradientPadShown = false
     @State private var export: ExportedWallpaper?
+    @State private var isCameraDenied = false
     #if os(macOS)
     @State private var isFileImporterShown = false
     #else
@@ -531,6 +546,9 @@ struct WallpaperPicker: View {
         addTile(size: size)
         colorTile(size: size)
         gradientTile(size: size)
+        #if os(iOS) || os(macOS)
+        mirrorTile(size: size)
+        #endif
         ForEach(settings.wallpaperFills) { fill in
             fillTile(fill, size: size)
         }
@@ -634,6 +652,44 @@ struct WallpaperPicker: View {
                 .fittedSheetOnPhone()
         }
     }
+
+    #if os(iOS) || os(macOS)
+    /// Mirror mode: the live camera behind the text. Camera access is only asked for the first
+    /// time this tile is chosen.
+    private func mirrorTile(size: CGSize) -> some View {
+        let isSelected = settings.wallpaperID == WallpaperBackground.cameraID
+        return Button {
+            Task {
+                if await MirrorCamera.shared.requestAccess() {
+                    choose(WallpaperBackground.cameraID)
+                } else {
+                    isCameraDenied = true
+                }
+            }
+        } label: {
+            swatchTile(title: "Mirror", size: size, isSelected: isSelected) {
+                LinearGradient(colors: [Color(white: 0.28), Color(white: 0.1)], startPoint: .top, endPoint: .bottom)
+                    .overlay {
+                        Image(systemName: "person.crop.square.badge.camera")
+                            .font(.system(size: min(size.width, size.height) * 0.3))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .offset(y: -size.height * 0.08)
+                    }
+            }
+        }
+        .buttonStyle(.plain)
+        .help("Show the camera behind the text, like a mirror")
+        .accessibilityLabel(isSelected ? "Mirror, the camera, chosen" : "Mirror, the camera")
+        .alert("Camera access is off", isPresented: $isCameraDenied) {
+            Button("Open Settings") { openCameraPrivacySettings() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(MirrorCamera.shared.access == .unavailable
+                 ? "This device has no camera Mirror can use."
+                 : "To use Mirror, allow TextFullScreen to use the camera in Settings.")
+        }
+    }
+    #endif
 
     /// A tile filled with a color or gradient, named at the bottom, ringed while it's the wallpaper.
     private func swatchTile<Fill: View>(title: String, size: CGSize, isSelected: Bool, showsTitle: Bool = true, @ViewBuilder fill: () -> Fill) -> some View {

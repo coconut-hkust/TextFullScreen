@@ -13,6 +13,8 @@ import AppKit
 /// What a color or gradient pad edits.
 enum ColorPadTarget {
     case text, wallpaper
+    /// The glow or shadow color of the text effects.
+    case effect
 }
 
 struct ColorPadView: View {
@@ -273,9 +275,19 @@ struct ColorPadView: View {
 
     /// The color being edited: the text's or the wallpaper's.
     private var current: TextColor {
-        get { target == .wallpaper ? settings.wallpaperColor : settings.textColor(in: colorScheme, onPlainBackground: true) }
+        get {
+            switch target {
+            case .wallpaper: settings.wallpaperColor
+            case .effect: settings.effectColor ?? settings.textColor(in: colorScheme, onPlainBackground: true)
+            case .text: settings.textColor(in: colorScheme, onPlainBackground: true)
+            }
+        }
         nonmutating set {
-            if target == .wallpaper { settings.wallpaperColor = newValue } else { settings.color = newValue }
+            switch target {
+            case .wallpaper: settings.wallpaperColor = newValue
+            case .effect: settings.effectColor = newValue
+            case .text: settings.color = newValue
+            }
         }
     }
 

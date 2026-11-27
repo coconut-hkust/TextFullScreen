@@ -11,7 +11,13 @@ Runs on **iPhone, iPad and Mac** from one SwiftUI project.
 - **Fonts.** Pick from Apple fonts, classic fonts or all installed fonts, and choose a weight.
 - **Colours and gradients.** The app has its own colour pad, a grid of saved colours, and gradient text with direction, style and repeat options.
 - **Wallpaper.** Put a photo, a plain colour or a gradient behind the text. Photos are cropped and zoomed to your screen's shape; colours and gradients can be saved as tiles and downloaded as screen-sized pictures.
-- **Drop or paste text.** Drag text or a text file from another app onto the window to show it. Markdown can be turned into plain text automatically.
+- **Drop or paste text.** Drag text or a text file from another app onto the window to show it. Markdown can be turned into plain text automatically. Wallpaper, dropped text and the features below live on the Advanced page of Settings.
+- **Text effects.** Glow, Neon, Shadow and Shadow Text, plus Blink and Flash (never faster than three flashes a second). They work on emoji too.
+- **Animations.** Pulse, Wave, Bounce, Shake, Reflection (a rippling mirror image) and Rainbow Trail (each word in its own color, with a trail shading into the next word's), on still or moving text.
+- **Mirror.** Use the camera as the wallpaper, like a mirror, and pinch to zoom. Camera access is only asked for when you choose it.
+- **Export as GIF.** Save the text with its background, effects and movement as an animated GIF that loops.
+- **Join Devices.** Line up several iPhones, iPads and Macs to show one long banner, moving across all the screens in sync, with letters the same real size on each. No internet needed.
+- **Shortcuts.** Open the app ready to type, or showing a message, from a Lock Screen or Control Center control, a widget, the app icon's menu, the Action button, Siri or Spotlight.
 - **Sharp emoji.** Emoji are drawn with a vector emoji font (Twemoji), so they stay crisp at full-screen size. Switch it off in Settings for Apple's emoji.
 - **Dark Mode.** A black page with white text, following the system or set to Light or Dark in Settings.
 - **Saved settings.** Three slots store a full look (font, colours, sizes), plus a Default Settings row.

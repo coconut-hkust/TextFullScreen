@@ -385,7 +385,7 @@ struct TextureView: View {
 extension View {
     /// Colors text with the gradient when there is one, or the plain color otherwise. A whole-text
     /// gradient is stretched over this view's own frame; to keep it fixed to the screen, mask a
-    /// full-screen `GradientFillView` with the text instead (see `ScrollingTextView`). The texture is
+    /// full-screen `GradientFillView` with the text instead. The texture is
     /// laid over the letters either way.
     @ViewBuilder
     func textFill(_ gradient: TextGradient?, plain color: Color) -> some View {

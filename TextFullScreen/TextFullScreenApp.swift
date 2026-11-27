@@ -2,9 +2,18 @@ import SwiftUI
 
 @main
 struct TextFullScreenApp: App {
+    #if os(iOS)
+    /// Picks up Home Screen quick actions (touch and hold the app icon).
+    @UIApplicationDelegateAdaptor(QuickActionsAppDelegate.self) private var quickActionsDelegate
+    #endif
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                // textfullscreen:// links, including the one the widget opens
+                .onOpenURL { url in
+                    if let action = AppRouter.action(for: url) { AppRouter.shared.pending = action }
+                }
                 #if os(macOS)
                 .onAppear {
                     // Optional: Set window to transparent or specific style if needed

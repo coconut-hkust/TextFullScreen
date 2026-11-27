@@ -1,0 +1,178 @@
+import Foundation
+import CoreGraphics
+#if os(macOS)
+import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
+
+/// The real-world size of this device's screen, and the name people know the device by.
+///
+/// Join Devices draws letters the same size in millimetres on every screen in the row, so each
+/// device has to know how many of its points make up a millimetre. A Mac can ask its display for
+/// its size; an iPhone or iPad can't, so it looks up its pixel density by model.
+nonisolated struct DeviceScreen {
+    /// A typical density to fall back on when the real one can't be found: 127 points per inch.
+    static let fallbackPointsPerMillimetre = 127.0 / 25.4
+
+    /// How many points of the main screen make up one millimetre.
+    ///
+    /// Mac: the display's size in millimetres (`CGDisplayScreenSize`) against its width in points,
+    /// so a scaled ("looks like") resolution is taken into account. Falls back to 127 points per
+    /// inch when the display doesn't report a believable size, as some projectors and TVs don't.
+    ///
+    /// iPhone and iPad: there's no public way to ask, so it's the model's pixels per inch (from
+    /// `pixelsPerInch(forModel:)`, or a guess by device kind and scale) divided by how many pixels
+    /// make up a point, then by 25.4 millimetres per inch.
+    @MainActor static var pointsPerMillimetre: Double {
+        #if os(macOS)
+        return macPointsPerMillimetre ?? fallbackPointsPerMillimetre
+        #elseif os(iOS)
+        return iOSPointsPerMillimetre
+        #else
+        // visionOS windows float in space, so a screen size has no meaning there
+        return fallbackPointsPerMillimetre
+        #endif
+    }
+
+    /// The name of this device as its owner set it, such as "Andy's iPhone", shown to the other
+    /// devices in the row. On iPhone and iPad it can be just "iPhone" or "iPad", as apps no longer
+    /// get the owner's name without a special entitlement; that's still clear enough to pick from.
+    @MainActor static var deviceName: String {
+        if let cachedName { return cachedName }
+        #if os(macOS)
+        // Host can take a moment to find the name, so it's looked up only once
+        let name = Host.current().localizedName ?? "Mac"
+        #elseif canImport(UIKit)
+        let name = UIDevice.current.name
+        #else
+        let name = "Device"
+        #endif
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        cachedName = trimmed.isEmpty ? "Device" : trimmed
+        return cachedName ?? "Device"
+    }
+
+    @MainActor private static var cachedName: String?
+
+    // MARK: Mac
+
+    #if os(macOS)
+    /// The main screen's points per millimetre, or nil when its display reports no believable size.
+    @MainActor private static var macPointsPerMillimetre: Double? {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return nil }
+        // Ask about the same display NSScreen.main is on (the one with the key window), which
+        // isn't always CGMainDisplayID (the one with the menu bar)
+        let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        let displayID = number.map { CGDirectDisplayID($0.uint32Value) } ?? CGMainDisplayID()
+        let millimetres = CGDisplayScreenSize(displayID)
+        guard millimetres.width > 0, screen.frame.width > 0 else { return nil }
+        let pointsPerMillimetre = Double(screen.frame.width / millimetres.width)
+        // 1–20 points per mm is roughly 25–500 points per inch; outside that the report is wrong
+        return (1...20).contains(pointsPerMillimetre) ? pointsPerMillimetre : nil
+    }
+    #endif
+
+    // MARK: iPhone and iPad
+
+    #if os(iOS)
+    /// The screen's points per millimetre: its pixels per inch, over pixels per point, over 25.4.
+    @MainActor private static var iOSPointsPerMillimetre: Double {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        guard let screen = currentScreen else {
+            // No window yet: assume a typical modern device until the screen size is next updated
+            return isPad ? 264.0 / 2 / 25.4 : 460.0 / 3 / 25.4
+        }
+        // nativeBounds is always portrait, in pixels; bounds turns with the device. Comparing the
+        // short sides gives the same scale either way. On the Plus models before the iPhone X it's
+        // about 2.61, not 3, as their drawing is shrunk to fit the panel.
+        let shortSidePoints = min(screen.bounds.width, screen.bounds.height)
+        let shortSidePixels = min(screen.nativeBounds.width, screen.nativeBounds.height)
+        let nativeScale = shortSidePoints > 0 ? Double(shortSidePixels / shortSidePoints) : Double(screen.nativeScale)
+        guard nativeScale > 0 else { return fallbackPointsPerMillimetre }
+
+        let ppi = pixelsPerInch(forModel: modelIdentifier)
+            ?? guessedPixelsPerInch(isPad: isPad, nativeScale: nativeScale, pointSize: screen.bounds.size)
+        return ppi / nativeScale / 25.4
+    }
+
+    /// The screen of the app's frontmost window scene. UIScreen.main is deprecated, so the
+    /// screen is found through the scene the app is showing in.
+    @MainActor private static var currentScreen: UIScreen? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        return scene?.screen
+    }
+
+    /// The best guess for a model missing from the table, such as one newer than this app.
+    /// iPhones drawing at 3× have used about 460 ppi since the iPhone 12, and at 2× 326 ppi;
+    /// iPads have 264 ppi, except the iPad mini (326 ppi), whose screen is 744 × 1133 points.
+    private static func guessedPixelsPerInch(isPad: Bool, nativeScale: Double, pointSize: CGSize) -> Double {
+        if isPad {
+            let isMiniSize = min(pointSize.width, pointSize.height) == 744 && max(pointSize.width, pointSize.height) == 1133
+            return isMiniSize ? 326 : 264
+        }
+        return nativeScale >= 2.9 ? 460 : 326
+    }
+    #endif
+
+    /// The hardware model, such as "iPhone17,3". In the simulator the hardware is the Mac, so the
+    /// simulated model's identifier is read from the environment instead.
+    static var modelIdentifier: String {
+        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"], !simulated.isEmpty {
+            return simulated
+        }
+        var info = utsname()
+        uname(&info)
+        return withUnsafeBytes(of: &info.machine) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }
+
+    /// The screen's pixels per inch for an iPhone or iPad model identifier, or nil when the model
+    /// isn't known. Covers the iPhone 8 and X through the iPhone 17 family and Air, and every iPad:
+    /// iPads are 264 ppi apart from the iPad mini at 326.
+    static func pixelsPerInch(forModel model: String) -> Double? {
+        if let ppi = iPhonePixelsPerInch[model] { return ppi }
+        if model.hasPrefix("iPad") {
+            return iPadMiniModels.contains(model) ? 326 : 264
+        }
+        return nil
+    }
+
+    /// Pixels per inch by iPhone model identifier.
+    private static let iPhonePixelsPerInch: [String: Double] = [
+        // iPhone 8, 8 Plus, X
+        "iPhone10,1": 326, "iPhone10,4": 326,
+        "iPhone10,2": 401, "iPhone10,5": 401,
+        "iPhone10,3": 458, "iPhone10,6": 458,
+        // iPhone XS, XS Max, XR
+        "iPhone11,2": 458, "iPhone11,4": 458, "iPhone11,6": 458,
+        "iPhone11,8": 326,
+        // iPhone 11, 11 Pro, 11 Pro Max, SE (2nd generation)
+        "iPhone12,1": 326, "iPhone12,3": 458, "iPhone12,5": 458, "iPhone12,8": 326,
+        // iPhone 12 mini, 12, 12 Pro, 12 Pro Max
+        "iPhone13,1": 476, "iPhone13,2": 460, "iPhone13,3": 460, "iPhone13,4": 458,
+        // iPhone 13 Pro, 13 Pro Max, 13 mini, 13, SE (3rd generation), 14, 14 Plus
+        "iPhone14,2": 460, "iPhone14,3": 458, "iPhone14,4": 476, "iPhone14,5": 460,
+        "iPhone14,6": 326, "iPhone14,7": 460, "iPhone14,8": 458,
+        // iPhone 14 Pro, 14 Pro Max, 15, 15 Plus
+        "iPhone15,2": 460, "iPhone15,3": 460, "iPhone15,4": 460, "iPhone15,5": 460,
+        // iPhone 15 Pro, 15 Pro Max
+        "iPhone16,1": 460, "iPhone16,2": 460,
+        // iPhone 16 Pro, 16 Pro Max, 16, 16 Plus, 16e
+        "iPhone17,1": 460, "iPhone17,2": 460, "iPhone17,3": 460, "iPhone17,4": 460, "iPhone17,5": 460,
+        // iPhone 17 Pro, 17 Pro Max, 17, Air
+        "iPhone18,1": 460, "iPhone18,2": 460, "iPhone18,3": 460, "iPhone18,4": 460,
+    ]
+
+    /// Every iPad mini with a Retina screen, from the mini 2 to the mini with A17 Pro.
+    private static let iPadMiniModels: Set<String> = [
+        "iPad4,4", "iPad4,5", "iPad4,6",    // mini 2
+        "iPad4,7", "iPad4,8", "iPad4,9",    // mini 3
+        "iPad5,1", "iPad5,2",               // mini 4
+        "iPad11,1", "iPad11,2",             // mini 5
+        "iPad14,1", "iPad14,2",             // mini 6
+        "iPad16,1", "iPad16,2",             // mini (A17 Pro)
+    ]
+}

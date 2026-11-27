@@ -136,6 +136,26 @@ struct DisplaySettings: nonisolated DynamicProperty {
         )
     }
 
+    // MARK: Effects and animations
+
+    @AppStorage("textLook") var textLook: TextLook = .none
+    @AppStorage("textBlink") var textBlink: TextBlink = .none
+    @AppStorage("textAnimation") var textAnimation: TextAnimation = .none
+    /// The glow or shadow color, or empty to pick one that suits the text.
+    @AppStorage("effectColor") private var effectColorRaw = ""
+    @AppStorage("effectStrength") var effectStrength = 0.5
+    @AppStorage("effectSpeed") var effectSpeed = 1.0
+
+    var effectColor: TextColor? {
+        get { TextColor(rawValue: effectColorRaw) }
+        nonmutating set { effectColorRaw = newValue?.rawValue ?? "" }
+    }
+
+    var effects: TextEffects {
+        TextEffects(look: textLook, blink: textBlink, animation: textAnimation, color: effectColor,
+                    strength: effectStrength, speed: effectSpeed)
+    }
+
     // MARK: Dropped text
 
     /// On: Markdown dropped onto the main window (a .md file, or text that reads as Markdown) is
@@ -287,7 +307,7 @@ struct DisplaySettings: nonisolated DynamicProperty {
             gradientColors: gradientColorsRaw,
             gradientPad: gradientPadRaw, gradientOpacity: gradientOpacity, gradientTexture: gradientTexture.rawValue,
             gradientTextureAmount: gradientTextureAmount, appScheme: appScheme.rawValue,
-            sharpEmoji: sharpEmoji
+            sharpEmoji: sharpEmoji, effects: effects
         )
         guard let data = try? JSONEncoder().encode(current) else { return }
         setSlotJSON(String(decoding: data, as: UTF8.self), slot)
@@ -327,6 +347,17 @@ struct DisplaySettings: nonisolated DynamicProperty {
         if let value = saved.appScheme.flatMap(AppScheme.init(rawValue:)) { appScheme = value }
         // Slots saved before this choice existed get sharp emoji, the default
         sharpEmoji = saved.sharpEmoji ?? true
+        // Slots saved before effects existed have none
+        setEffects(saved.effects ?? .none)
+    }
+
+    private func setEffects(_ value: TextEffects) {
+        textLook = value.look
+        textBlink = value.blink
+        textAnimation = value.animation
+        effectColor = value.color
+        effectStrength = min(max(value.strength, 0), 1)
+        effectSpeed = min(max(value.speed, TextEffects.speedRange.lowerBound), TextEffects.speedRange.upperBound)
     }
 
     /// Puts every setting back to how the app first starts, and removes all saved colors.
@@ -360,6 +391,7 @@ struct DisplaySettings: nonisolated DynamicProperty {
         appScheme = .auto
         sharpEmoji = true
         dropConvertsMarkdown = true
+        setEffects(.none)
     }
 
     func clear(slot: Int) {
@@ -424,6 +456,8 @@ nonisolated struct SavedSettings: Codable, Sendable {
     var appScheme: String?
     /// Nil in slots saved before this choice existed.
     var sharpEmoji: Bool?
+    /// Nil in slots saved before effects existed.
+    var effects: TextEffects?
 
     /// How many saved colors the slot holds, if it holds them.
     var savedColorCount: Int? {
@@ -441,7 +475,10 @@ nonisolated struct SavedSettings: Codable, Sendable {
         let gradient = gradientEnabled == true
             ? (GradientStyle(rawValue: gradientStyle ?? "")?.displayName ?? "Gradient") + " gradient"
             : ""
-        return [fontName, weightName, layout, gradient, colors].filter { !$0.isEmpty }.joined(separator: " · ")
+        let look = effects.map { [$0.look == .none ? "" : $0.look.displayName,
+                                  $0.blink == .none ? "" : $0.blink.displayName,
+                                  $0.animation == .none ? "" : $0.animation.displayName] } ?? []
+        return ([fontName, weightName, layout, gradient] + look + [colors]).filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -562,7 +599,7 @@ nonisolated enum SystemTypeface: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// The typeface the big text is drawn in: one of Apple's system typefaces or any installed font family.
-nonisolated enum TextFont: Hashable, Sendable, RawRepresentable {
+nonisolated enum TextFont: Hashable, Sendable, RawRepresentable, Codable {
     case system(SystemTypeface)
     case family(String)
 
@@ -606,7 +643,7 @@ nonisolated enum TextFont: Hashable, Sendable, RawRepresentable {
     }
 }
 
-nonisolated enum TextWeight: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum TextWeight: String, CaseIterable, Identifiable, Sendable, Codable {
     case regular, medium, semibold, bold, heavy, black
 
     var id: Self { self }
@@ -704,7 +741,7 @@ nonisolated enum ScrollMover: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// The way scrolling text travels across the screen.
-nonisolated enum ScrollDirection: Hashable, Sendable {
+nonisolated enum ScrollDirection: String, Hashable, Sendable, Codable {
     case left, right, up, down
 
     var isHorizontal: Bool { self == .left || self == .right }

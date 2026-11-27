@@ -62,50 +62,10 @@ struct ContentView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { isFocused = false }
                         #endif
-                    } else if settings.gradientMoves, let gradient = settings.gradient {
-                        // The text stays still and its gradient flows through it instead
-                        FlowingGradientTextView(
-                            text: text,
-                            font: settings.font,
-                            weight: settings.weight,
-                            direction: settings.scrollDirection,
-                            speed: settings.scrollSpeed,
-                            fill: CGFloat(settings.scrollSizeInUse),
-                            gradient: gradient,
-                            sharpEmoji: settings.sharpEmoji
-                        )
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: toggleInputPanel)
-                    } else if settings.scrollEnabled {
-                        // Text keeps a large size and scrolls across (and off) the screen
-                        ScrollingTextView(
-                            text: text,
-                            font: settings.font,
-                            weight: settings.weight,
-                            direction: settings.scrollDirection,
-                            speed: settings.scrollSpeed,
-                            sizeScale: settings.scrollSizeInUse,
-                            keepsRows: settings.panKeepsRows,
-                            gradient: settings.gradient,
-                            sharpEmoji: settings.sharpEmoji
-                        )
-                        .id(settings.scrollDirection) // Start again from the edge when the direction changes
-                        .foregroundColor(textColor)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: toggleInputPanel)
-                        .ignoresSafeArea() // Run edge to edge: under the iPhone's notch and home indicator, and behind the keyboard
-                    } else {
-                        // Text fills the entire available space, measured by the glyphs themselves
-                        FillingTextView(
-                            text: text,
-                            font: settings.font,
-                            weight: settings.weight,
-                            fill: CGFloat(settings.fillPercent) / 100,
-                            color: textColor,
-                            gradient: settings.gradient,
-                            sharpEmoji: settings.sharpEmoji
-                        )
+                    } else if let scene = currentScene {
+                        // The text, fitted or moving, with its effects and animations
+                        SceneView(scene: scene)
+                            .id(settings.scrollEnabled ? settings.scrollDirection : nil) // Start again from the edge when the direction changes
                             .frame(width: geometry.size.width, height: geometry.size.height)
                             .contentShape(Rectangle())
                             .onTapGesture(perform: toggleInputPanel)
@@ -209,6 +169,12 @@ struct ContentView: View {
             if isDropTargeted { dropHighlight }
         }
         .appAppearance(settings.appScheme)
+        // Shortcuts, controls, widgets and textfullscreen:// links
+        .onChange(of: AppRouter.shared.pending, initial: true) { _, action in perform(action) }
+        // Kept for Show Last Text
+        .onChange(of: text) { _, newText in
+            if !newText.isEmpty { UserDefaults.standard.set(newText, forKey: AppRouter.lastTextKey) }
+        }
         #if os(macOS)
         .frame(minWidth: 800, minHeight: 600)
         // Style this view's own window. (NSApp.windows.first could be the Settings window.)
@@ -260,6 +226,49 @@ struct ContentView: View {
         #endif
     }
     
+    /// The text and every setting that decides how it's drawn.
+    private var currentScene: TextScene? {
+        guard !text.isEmpty else { return nil }
+        let mode: SceneMode
+        if settings.gradientMoves {
+            mode = .flowing(direction: settings.scrollDirection, speed: settings.scrollSpeed, fill: settings.scrollSizeInUse)
+        } else if settings.scrollEnabled {
+            mode = .moving(direction: settings.scrollDirection, speed: settings.scrollSpeed,
+                           sizeScale: settings.scrollSizeInUse, keepsRows: settings.panKeepsRows)
+        } else {
+            mode = .fitted(fill: Double(settings.fillPercent) / 100)
+        }
+        return TextScene(
+            text: text, font: settings.font, weight: settings.weight,
+            color: settings.textColor(in: textColorScheme, onPlainBackground: settings.activeBackground == nil),
+            gradient: settings.gradient, sharpEmoji: settings.sharpEmoji, mode: mode,
+            effects: settings.effects, pageIsDark: isDark
+        )
+    }
+
+    /// Carries out an action from a shortcut, control, widget or link.
+    private func perform(_ action: AppRouter.Action?) {
+        guard let action else { return }
+        AppRouter.shared.pending = nil
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+            switch action {
+            case .write:
+                text = ""
+                isInputVisible = true
+                isFocused = true
+            case .show(let shown):
+                text = shown
+                isInputVisible = false
+                isFocused = false
+            case .lastText:
+                let last = UserDefaults.standard.string(forKey: AppRouter.lastTextKey) ?? ""
+                text = last
+                isInputVisible = last.isEmpty
+                isFocused = last.isEmpty
+            }
+        }
+    }
+
     /// The outline and hint shown while text is dragged over the window.
     private var dropHighlight: some View {
         ZStack {

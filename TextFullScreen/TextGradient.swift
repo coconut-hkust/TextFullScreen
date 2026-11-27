@@ -4,7 +4,7 @@ import Foundation
 // MARK: - Gradient options
 
 /// How the gradient is laid over the text.
-nonisolated enum GradientStyle: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum GradientStyle: String, CaseIterable, Identifiable, Sendable, Codable {
     /// One giant gradient behind all the text. It only shows where a letter is drawn over it.
     case whole
     /// Each character gets one solid color, stepping through the gradient.
@@ -24,7 +24,7 @@ nonisolated enum GradientStyle: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// For a whole-text gradient: whether it stays put on the screen or travels with the text.
-nonisolated enum GradientAnchor: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum GradientAnchor: String, CaseIterable, Identifiable, Sendable, Codable {
     /// The gradient fills the screen and stays still; letters show whatever part they're over.
     case screen
     /// The gradient is stretched over the text itself and moves along with it.
@@ -41,7 +41,7 @@ nonisolated enum GradientAnchor: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// The way a whole-text gradient runs.
-nonisolated enum GradientDirection: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum GradientDirection: String, CaseIterable, Identifiable, Sendable, Codable {
     /// The first two colors blend across the diagonal and the third fades in from the top.
     case blend
     case horizontal, vertical, diagonal
@@ -96,7 +96,7 @@ nonisolated struct GradientLayer: Hashable, Sendable {
 // MARK: - The gradient
 
 /// Everything needed to paint text with a gradient, read from the settings.
-nonisolated struct TextGradient: Hashable, Sendable {
+nonisolated struct TextGradient: Hashable, Sendable, Codable {
     var colors: [TextColor]
     var style: GradientStyle
     var anchor: GradientAnchor

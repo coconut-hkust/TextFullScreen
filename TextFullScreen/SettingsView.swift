@@ -469,7 +469,7 @@ struct GeneralSettingsView: View {
                     .confirmationDialog("Load the default settings?", isPresented: $isConfirmingDefaults) {
                         Button("Load Defaults", role: .destructive) { settings.loadDefaults() }
                     } message: {
-                        Text("The font, color, gradient, size and moving settings go back to how the app first starts, and all saved colors are removed. Your saved slots and the wallpaper are kept.")
+                        Text("The font, color, gradient, size, moving, effect and animation settings go back to how the app first starts, and all saved colors are removed. Your saved slots and the wallpaper are kept.")
                     }
             }
             .buttonStyle(.bordered)
@@ -512,7 +512,7 @@ struct GeneralSettingsView: View {
         } header: {
             Text("Saved Settings")
         } footer: {
-            descriptionText("Save keeps a copy of the current font, color, saved colors, gradient, size and moving settings. Load brings them back. The wallpaper is kept apart and doesn't change.")
+            descriptionText("Save keeps a copy of the current font, color, saved colors, gradient, size, moving, effect and animation settings. Load brings them back. The wallpaper is kept apart and doesn't change.")
         }
     }
 

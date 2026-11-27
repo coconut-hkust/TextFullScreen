@@ -75,7 +75,8 @@ struct SceneRenderer {
     private func drawTextWithLook(_ ctx: inout GraphicsContext, pass: TextPass) {
         if effects.animation == .rainbowTrail { drawTrail(&ctx, pass: pass) }
         drawLookBelow(&ctx, pass: pass)
-        pass.drawNatural(&ctx)
+        // Neon's whitened tube already is the letters
+        if effects.look != .neon { pass.drawNatural(&ctx) }
     }
 
     // MARK: Looks

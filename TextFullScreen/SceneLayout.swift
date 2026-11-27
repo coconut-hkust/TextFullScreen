@@ -143,7 +143,7 @@ final class SceneLayout {
 
     /// The share of the width and height the text keeps for itself, leaving room for an effect
     /// that reaches past the letters (a wave's swing, a shadow, a reflection).
-    static func reserve(for effects: TextEffects) -> CGSize {
+    nonisolated static func reserve(for effects: TextEffects) -> CGSize {
         var width: CGFloat = 1, height: CGFloat = 1
         switch effects.look {
         case .none: break

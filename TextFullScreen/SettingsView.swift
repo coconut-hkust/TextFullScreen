@@ -647,13 +647,14 @@ struct SettingsButton<Label: View>: View {
                 NavigationStack {
                     SettingsView()
                         .navigationTitle("Settings")
-                        .environment(\.closeSettings, CloseSettingsAction { isPresented = false })
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isPresented = false }
                             }
                         }
                 }
+                // On the stack, so pages pushed inside it get it too
+                .environment(\.closeSettings, CloseSettingsAction { isPresented = false })
             }
         #endif
     }

@@ -144,12 +144,17 @@ struct AdvancedSettingsView: View {
                 }
             }
 
-            Picker("Blinking", selection: settings.$textBlink) {
-                ForEach(TextBlink.allCases) { blink in
-                    Text(blink.displayName).tag(blink)
+            titled("Blinking") {
+                Picker("Blinking", selection: settings.$textBlink) {
+                    ForEach(TextBlink.allCases) { blink in
+                        Text(blink.displayName).tag(blink)
+                    }
                 }
+                .pickerStyle(.segmented)
+                #if !os(macOS)
+                .labelsHidden()
+                #endif
             }
-            .pickerStyle(.segmented)
 
             if settings.textLook != .none {
                 titled("Strength") {

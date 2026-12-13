@@ -312,6 +312,16 @@ struct AdvancedSettingsView: View {
 
     // MARK: Join devices
 
+    /// Host: moves the device at `index` one place left (-1) or right (+1) along the banner.
+    private func moveDevice(at index: Int, by step: Int) {
+        let target = index + step
+        guard banner.devices.indices.contains(index), banner.devices.indices.contains(target) else { return }
+        withAnimation {
+            // onMove's offset counts the row's own place, so one to the right is index + 2
+            banner.moveDevice(fromOffsets: IndexSet(integer: index), toOffset: step > 0 ? index + 2 : target)
+        }
+    }
+
     private var joinDevicesSection: some View {
         Section {
             switch banner.role {
@@ -338,11 +348,31 @@ struct AdvancedSettingsView: View {
                 Button("Stop Looking", role: .cancel) { banner.leave() }
             case .hosting:
                 ForEach(Array(banner.devices.enumerated()), id: \.element.id) { index, device in
-                    Label {
-                        Text(device.id == banner.localDevice.id ? "\(device.name) (this device)" : device.name)
-                    } icon: {
-                        Text("\(index + 1)").font(.headline.monospacedDigit())
+                    let name = device.id == banner.localDevice.id ? "\(device.name) (this device)" : device.name
+                    HStack {
+                        Label {
+                            Text(name)
+                        } icon: {
+                            Text("\(index + 1)").font(.headline.monospacedDigit())
+                        }
+                        Spacer()
+                        // The row runs from left (1) to right: move a device one screen along
+                        if banner.devices.count > 1 {
+                            Button { moveDevice(at: index, by: -1) } label: {
+                                Image(systemName: "arrow.left.circle.fill").font(.title3)
+                            }
+                            .disabled(index == 0)
+                            .help("Move \(device.name) one place to the left")
+                            .accessibilityLabel("Move \(device.name) Left")
+                            Button { moveDevice(at: index, by: 1) } label: {
+                                Image(systemName: "arrow.right.circle.fill").font(.title3)
+                            }
+                            .disabled(index == banner.devices.count - 1)
+                            .help("Move \(device.name) one place to the right")
+                            .accessibilityLabel("Move \(device.name) Right")
+                        }
                     }
+                    .buttonStyle(.borderless)
                 }
                 .onMove { banner.moveDevice(fromOffsets: $0, toOffset: $1) }
                 if banner.devices.count < 2 {
@@ -384,9 +414,9 @@ struct AdvancedSettingsView: View {
         switch banner.role {
         case .hosting:
             #if os(macOS)
-            let reorder = "Drag the devices into the order they stand in, left to right."
+            let reorder = "Put the devices in the order they stand in, left to right, with the arrows or by dragging them."
             #else
-            let reorder = "Touch and hold a device and drag it into the order they stand in, left to right."
+            let reorder = "Put the devices in the order they stand in, left to right, with the arrows, or touch and hold one and drag it."
             #endif
             return "Put the screens side by side in a row. \(reorder) Show Numbers puts each one's place on its screen. Your text, look and movement run across all of them, with letters the same real size on each. Add a gap to let letters pass behind the bezels."
         default:

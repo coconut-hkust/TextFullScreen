@@ -242,7 +242,7 @@ struct ContentView: View {
 
             // While Saved Settings is open, a click or tap anywhere else only closes it: the text,
             // the text box and its buttons underneath don't get it. Dragging here still moves it.
-            if isSavedSidebarShown && !banner.isActive {
+            if isSavedSidebarShown && !isBannerMember {
                 Color.clear
                     .contentShape(Rectangle())
                     .ignoresSafeArea()
@@ -254,7 +254,7 @@ struct ContentView: View {
             }
 
             // 4. Saved Settings, down the right side with a gap above and below
-            if (isSavedSidebarShown || sidebarDrag != nil) && !banner.isActive {
+            if (isSavedSidebarShown || sidebarDrag != nil) && !isBannerMember {
                 HStack {
                     Spacer(minLength: 0)
                     SavedSettingsSidebar(text: text, screenSize: AppRouter.shared.displaySize,
@@ -316,6 +316,13 @@ struct ContentView: View {
         .onChange(of: text) { _, newText in
             if !newText.isEmpty { UserDefaults.standard.set(newText, forKey: AppRouter.lastTextKey) }
             AppRouter.shared.currentText = newText
+        }
+        // Joining someone else's banner puts the sidebar away (the host keeps it)
+        .onChange(of: isBannerMember) { _, isMember in
+            if isMember {
+                isSavedSidebarShown = false
+                sidebarDrag = nil
+            }
         }
         #if os(macOS)
         .frame(minWidth: 800, minHeight: 600)
@@ -438,7 +445,7 @@ struct ContentView: View {
 
     /// Shows the Saved Settings sidebar for `.leading` (a move to the left), hides it for `.trailing`.
     private func sidebarSwipe(_ edge: HorizontalEdge?) {
-        guard let edge, !banner.isActive else { return }
+        guard let edge, !isBannerMember else { return }
         let show = edge == .leading
         guard show != isSavedSidebarShown else { return }
         if show { isFocused = false } // Put the keyboard away, so the sidebar has room
@@ -466,6 +473,13 @@ struct ContentView: View {
             }
     }
 
+    /// True on a device that has joined someone else's banner: it shows the host's text and
+    /// settings, so its own Saved Settings sidebar is put away. The host keeps it.
+    private var isBannerMember: Bool {
+        if case .joined = banner.role { return true }
+        return false
+    }
+
     /// How far the sidebar moves between open and fully out of sight.
     private var sidebarTravel: CGFloat {
         SavedSettingsSidebar.width(forScreen: AppRouter.shared.displaySize) + sidebarInsets.trailing + 30 // its shadow
@@ -482,7 +496,7 @@ struct ContentView: View {
 
     /// Moves the sidebar with the finger or trackpad.
     private func followSidebar(_ travel: CGFloat) {
-        guard !banner.isActive else { return }
+        guard !isBannerMember else { return }
         if sidebarDrag == nil, !isSavedSidebarShown {
             // Only a move to the left pulls it out
             guard travel < 0 else { return }

@@ -33,6 +33,27 @@ nonisolated struct TextScene: Hashable, Sendable, Codable {
     var effects: TextEffects = .none
     /// True on a black page or a dark wallpaper, so shadows and neon pick colors that show.
     var pageIsDark = false
+    /// The host's line spacing, sent with a joined banner's scene so every device lays the text out
+    /// alike. Nil means this device's own (see `LineMetrics`).
+    var lineMetrics: LineMetrics? = nil
+
+    /// A font's ascent and line height, as shares of its point size.
+    ///
+    /// Apple gives the same system font a different line height on the Mac than on iPhone and iPad
+    /// (about 1.3% shorter). Moving text is sized by its line height, so on its own each device
+    /// would draw the letters a little bigger or smaller, move them that much faster or slower, and
+    /// drift out of step on every trip across.
+    nonisolated struct LineMetrics: Hashable, Sendable, Codable {
+        var ascent: Double
+        var lineHeight: Double
+
+        /// This device's metrics for a font.
+        init(_ font: CTFont) {
+            let size = max(CTFontGetSize(font), 1)
+            ascent = Double(CTFontGetAscent(font) / size)
+            lineHeight = Double(SceneLayout.lineHeight(of: font) / size)
+        }
+    }
 
     /// True when the scene changes from frame to frame.
     var isAnimated: Bool {
@@ -88,6 +109,7 @@ nonisolated struct SceneLayoutKey: Hashable {
     var mode: LayoutKind
     var size: CGSize
     var reserve: CGSize
+    var metrics: TextScene.LineMetrics?
 
     nonisolated enum LayoutKind: Hashable {
         case fitted(fill: Double)
@@ -108,6 +130,7 @@ nonisolated struct SceneLayoutKey: Hashable {
             mode = direction.isHorizontal ? .pan(keepsRows: keepsRows, sizeScale: sizeScale) : .rise(sizeScale: sizeScale)
         }
         reserve = SceneLayout.reserve(for: scene.effects)
+        metrics = scene.lineMetrics
     }
 }
 
@@ -165,21 +188,22 @@ final class SceneLayout {
     /// Lays out the text, or returns nil when there's nothing to draw.
     static func make(_ key: SceneLayoutKey, makeFont: (CGFloat) -> CTFont) -> SceneLayout? {
         let size = key.size
+        let metrics = key.metrics
         guard size.width > 1, size.height > 1 else { return nil }
         switch key.mode {
         case .fitted(let fill):
             let fill = CGFloat(min(max(fill, 0.1), 1))
             let box = CGSize(width: size.width * fill * key.reserve.width, height: size.height * fill * key.reserve.height)
-            return fitted(key.text, in: box, sharpEmoji: key.sharpEmoji, makeFont: makeFont)
+            return fitted(key.text, in: box, sharpEmoji: key.sharpEmoji, metrics: metrics, makeFont: makeFont)
         case .pan(let keepsRows, let sizeScale):
             let display = keepsRows ? key.text : key.text.split(whereSeparator: \.isNewline).joined(separator: " ")
             let rows = keepsRows ? max(1, key.text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).count) : 1
-            let fontSize = panFontSize(in: size, rows: rows, makeFont: makeFont) * CGFloat(sizeScale) * key.reserve.height
-            return moving(display, fontSize: max(1, fontSize), wrapWidth: nil, sharpEmoji: key.sharpEmoji, makeFont: makeFont)
+            let fontSize = panFontSize(in: size, rows: rows, metrics: metrics, makeFont: makeFont) * CGFloat(sizeScale) * key.reserve.height
+            return moving(display, fontSize: max(1, fontSize), wrapWidth: nil, sharpEmoji: key.sharpEmoji, metrics: metrics, makeFont: makeFont)
         case .rise(let sizeScale):
             let lineWidth = size.width * (1 - 2 * riseSideMargin)
-            let fontSize = riseFontSize(key.text, in: size, lineWidth: lineWidth, makeFont: makeFont) * CGFloat(sizeScale) * key.reserve.height
-            return moving(key.text, fontSize: max(1, fontSize), wrapWidth: lineWidth, sharpEmoji: key.sharpEmoji, makeFont: makeFont)
+            let fontSize = riseFontSize(key.text, in: size, lineWidth: lineWidth, metrics: metrics, makeFont: makeFont) * CGFloat(sizeScale) * key.reserve.height
+            return moving(key.text, fontSize: max(1, fontSize), wrapWidth: lineWidth, sharpEmoji: key.sharpEmoji, metrics: metrics, makeFont: makeFont)
         }
     }
 
@@ -187,7 +211,7 @@ final class SceneLayout {
 
     /// The largest size whose drawn glyphs fit `box`, found by bisection. Rows break only where
     /// the text has a line break.
-    private static func fitted(_ text: String, in box: CGSize, sharpEmoji: Bool, makeFont: (CGFloat) -> CTFont) -> SceneLayout? {
+    private static func fitted(_ text: String, in box: CGSize, sharpEmoji: Bool, metrics: TextScene.LineMetrics?, makeFont: (CGFloat) -> CTFont) -> SceneLayout? {
         let rows = rowRanges(of: text)
         var low: CGFloat = 1
         var high: CGFloat = max(box.width, box.height) * 4
@@ -195,7 +219,7 @@ final class SceneLayout {
         for _ in 0..<26 {
             let size = (low + high) / 2
             let font = makeFont(size)
-            if let ink = inkBounds(text, rows: rows, font: font, sharpEmoji: sharpEmoji),
+            if let ink = inkBounds(text, rows: rows, font: font, sharpEmoji: sharpEmoji, metrics: metrics),
                ink.width <= box.width, ink.height <= box.height {
                 best = size
                 low = size
@@ -205,13 +229,13 @@ final class SceneLayout {
             if high - low < 0.25 { break }
         }
         guard let best else { return nil }
-        return build(text, rows: rows, font: makeFont(best), sharpEmoji: sharpEmoji, alignment: .center)
+        return build(text, rows: rows, font: makeFont(best), sharpEmoji: sharpEmoji, metrics: metrics, alignment: .center)
     }
 
     /// The drawn area of all the rows at `font`, or nil if there's only whitespace.
-    private static func inkBounds(_ text: String, rows: [Range<Int>], font: CTFont, sharpEmoji: Bool) -> CGRect? {
+    private static func inkBounds(_ text: String, rows: [Range<Int>], font: CTFont, sharpEmoji: Bool, metrics: TextScene.LineMetrics?) -> CGRect? {
         let characters = Array(text)
-        let lineHeight = Self.lineHeight(of: font)
+        let lineHeight = Self.lineHeight(of: font, metrics)
         var ink = CGRect.null
         for (index, row) in rows.enumerated() {
             let line = ctLine(String(characters[row]), font: font, sharpEmoji: sharpEmoji)
@@ -227,10 +251,10 @@ final class SceneLayout {
 
     /// The largest pan size: rows sharing the screen height, unless the screen is so narrow that
     /// only a sliver of a letter would show.
-    private static func panFontSize(in screen: CGSize, rows: Int, makeFont: (CGFloat) -> CTFont) -> CGFloat {
+    private static func panFontSize(in screen: CGSize, rows: Int, metrics: TextScene.LineMetrics?, makeFont: (CGFloat) -> CTFont) -> CGFloat {
         let referenceSize: CGFloat = 100
         let reference = makeFont(referenceSize)
-        var largest = referenceSize * screen.height / (lineHeight(of: reference) * CGFloat(rows))
+        var largest = referenceSize * screen.height / (lineHeight(of: reference, metrics) * CGFloat(rows))
         // On an iPhone held upright, a line as tall as the screen makes each letter wider than
         // the screen. Keep at least a couple of letters across instead.
         let averageLetterWidth = width(of: "abcdefghijklmnopqrstuvwxyz", in: reference) / 26
@@ -240,10 +264,10 @@ final class SceneLayout {
 
     /// The largest rise size: one row as tall as the screen at most, and the widest word fitting
     /// across, so no word is split in two.
-    private static func riseFontSize(_ text: String, in screen: CGSize, lineWidth: CGFloat, makeFont: (CGFloat) -> CTFont) -> CGFloat {
+    private static func riseFontSize(_ text: String, in screen: CGSize, lineWidth: CGFloat, metrics: TextScene.LineMetrics?, makeFont: (CGFloat) -> CTFont) -> CGFloat {
         let referenceSize: CGFloat = 100
         let reference = makeFont(referenceSize)
-        let largest = referenceSize * screen.height / lineHeight(of: reference)
+        let largest = referenceSize * screen.height / lineHeight(of: reference, metrics)
         return min(largest, sizeFittingWidestRun(text, within: lineWidth, reference: reference, makeFont: makeFont))
     }
 
@@ -284,13 +308,13 @@ final class SceneLayout {
     }
 
     /// Moving text at a set size: one row per line of text, or wrapped to `wrapWidth` when rising.
-    private static func moving(_ text: String, fontSize: CGFloat, wrapWidth: CGFloat?, sharpEmoji: Bool, makeFont: (CGFloat) -> CTFont) -> SceneLayout? {
+    private static func moving(_ text: String, fontSize: CGFloat, wrapWidth: CGFloat?, sharpEmoji: Bool, metrics: TextScene.LineMetrics?, makeFont: (CGFloat) -> CTFont) -> SceneLayout? {
         let font = makeFont(fontSize)
         var rows = rowRanges(of: text)
         if let wrapWidth {
             rows = wrap(text, rows: rows, font: font, width: wrapWidth, sharpEmoji: sharpEmoji)
         }
-        return build(text, rows: rows, font: font, sharpEmoji: sharpEmoji, alignment: wrapWidth == nil ? .leading : .center)
+        return build(text, rows: rows, font: font, sharpEmoji: sharpEmoji, metrics: metrics, alignment: wrapWidth == nil ? .leading : .center)
     }
 
     /// Breaks each row where it gets wider than `width`, with the system's line-breaking rules.
@@ -322,11 +346,11 @@ final class SceneLayout {
     private enum Alignment { case center, leading }
 
     /// The final layout: each row's runs and characters, ready to draw.
-    private static func build(_ text: String, rows: [Range<Int>], font: CTFont, sharpEmoji: Bool, alignment: Alignment) -> SceneLayout? {
+    private static func build(_ text: String, rows: [Range<Int>], font: CTFont, sharpEmoji: Bool, metrics: TextScene.LineMetrics?, alignment: Alignment) -> SceneLayout? {
         let characters = Array(text)
         let words = TextGradient.wordIndexes(in: text)
-        let lineHeight = Self.lineHeight(of: font)
-        let ascent = CTFontGetAscent(font)
+        let lineHeight = Self.lineHeight(of: font, metrics)
+        let ascent = metrics.map { CGFloat($0.ascent) * CTFontGetSize(font) } ?? CTFontGetAscent(font)
         var lines: [SceneLine] = []
         var ink = CGRect.null
         var piece = 0
@@ -389,8 +413,14 @@ final class SceneLayout {
 
     // MARK: Core Text helpers
 
-    static func lineHeight(of font: CTFont) -> CGFloat {
+    nonisolated static func lineHeight(of font: CTFont) -> CGFloat {
         CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)
+    }
+
+    /// The line height from `metrics` (another device's, in a joined banner) when given, otherwise
+    /// this device's own.
+    private static func lineHeight(of font: CTFont, _ metrics: TextScene.LineMetrics?) -> CGFloat {
+        metrics.map { CGFloat($0.lineHeight) * CTFontGetSize(font) } ?? lineHeight(of: font)
     }
 
     /// Character ranges of the text's rows, split at line breaks.

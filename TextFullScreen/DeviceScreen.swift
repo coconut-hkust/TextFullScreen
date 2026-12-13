@@ -55,6 +55,20 @@ nonisolated struct DeviceScreen {
 
     @MainActor private static var cachedName: String?
 
+    /// What kind of device this is, such as "Mac", "iPhone" or "iPad", without the owner's name.
+    /// Used wherever anyone nearby can read it, such as a banner's advert, where the device name
+    /// (often its owner's name, such as "Andy's MacBook Pro") would give away who's there.
+    @MainActor static var kindName: String {
+        #if os(macOS)
+        return "Mac"
+        #elseif canImport(UIKit)
+        let model = UIDevice.current.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        return model.isEmpty ? "Device" : model
+        #else
+        return "Device"
+        #endif
+    }
+
     // MARK: Mac
 
     #if os(macOS)

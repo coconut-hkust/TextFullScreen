@@ -434,9 +434,23 @@ nonisolated struct DroppedImage: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(importedContentType: .image) { DroppedImage(data: $0) }
         FileRepresentation(importedContentType: .image) { received in
-            DroppedImage(data: try Data(contentsOf: received.file))
+            DroppedImage(data: try readLocalFile(received.file))
         }
-        ProxyRepresentation(importing: { (url: URL) in DroppedImage(data: try Data(contentsOf: url)) })
+        // A link is only read when it's a file on this device: a web link dragged from a browser
+        // would otherwise be downloaded here, without asking, however big it is
+        ProxyRepresentation(importing: { (url: URL) in DroppedImage(data: try readLocalFile(url)) })
+    }
+
+    /// The largest image file that's read in, far beyond any photo.
+    static let maxFileBytes = 200 * 1024 * 1024
+
+    enum ImportError: Error { case notLocalFile, tooLarge }
+
+    private static func readLocalFile(_ url: URL) throws -> Data {
+        guard url.isFileURL else { throw ImportError.notLocalFile }
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size <= maxFileBytes else { throw ImportError.tooLarge }
+        return try Data(contentsOf: url, options: .mappedIfSafe)
     }
 }
 

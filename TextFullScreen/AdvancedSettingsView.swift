@@ -18,6 +18,18 @@ struct AdvancedSettingsView: View {
     @State private var dragStartMidY: CGFloat = 0
     @State private var deviceRowMidY: [BannerDevice.ID: CGFloat] = [:]
     private var banner = BannerSession.shared
+    /// Join Devices: how devices get into a banner this device hosts, its name, and its password
+    /// (kept in the Keychain).
+    @AppStorage("bannerJoinMethod") private var joinMethod: BannerJoinMethod = .code
+    @AppStorage("bannerName") private var bannerName = ""
+    @State private var bannerPassword = ""
+    @State private var didLoadPassword = false
+    /// Shows the password as text, for checking what was typed. Hidden again each time
+    /// Settings opens.
+    @State private var showsPassword = false
+    /// Which of the Device Name and Password fields is being typed in, so only the person's
+    /// own edits clear an error, not the saved password filling the field in
+    @FocusState private var editingAccount: AccountField?
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -348,31 +360,164 @@ struct AdvancedSettingsView: View {
             .onEnded { _ in draggedDeviceID = nil }
     }
 
+    /// The password, hidden or shown, with an eye button to switch between the two
+    @ViewBuilder
+    private var passwordField: some View {
+        let field = Group {
+            if showsPassword {
+                TextField("Password", text: $bannerPassword, prompt: Text("Password"))
+            } else {
+                SecureField("Password", text: $bannerPassword, prompt: Text("Password"))
+            }
+        }
+        .exactTextEntry()
+        .focused($editingAccount, equals: .password)
+        let toggle = Button {
+            showsPassword.toggle()
+        } label: {
+            Image(systemName: showsPassword ? "eye.slash" : "eye")
+                .foregroundStyle(.secondary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(showsPassword ? "Hide Password" : "Show Password")
+        .help(showsPassword ? "Hide Password" : "Show Password")
+        #if os(macOS)
+        LabeledContent("Password") {
+            HStack(spacing: 6) {
+                field.labelsHidden()
+                toggle
+            }
+        }
+        #else
+        HStack {
+            field
+            toggle
+        }
+        #endif
+    }
+
     private var joinDevicesSection: some View {
         Section {
             switch banner.role {
             case .idle:
-                Button { banner.startHosting() } label: {
+                Picker("Connect With", selection: $joinMethod) {
+                    Text("Join Code").tag(BannerJoinMethod.code)
+                    Text("Password").tag(BannerJoinMethod.password)
+                }
+                if joinMethod == .password {
+                    TextField("Device Name", text: $bannerName, prompt: Text("Device Name"))
+                        .exactTextEntry()
+                        .focused($editingAccount, equals: .name)
+                        .onChange(of: bannerName) {
+                            if editingAccount != nil { banner.clearError() }
+                            if bannerName.count > BannerSession.maxBannerNameLength {
+                                bannerName = String(bannerName.prefix(BannerSession.maxBannerNameLength))
+                            }
+                        }
+                    passwordField
+                        .onChange(of: bannerPassword) {
+                            if editingAccount != nil { banner.clearError() }
+                        }
+                        .task(id: bannerPassword) {
+                            // Only what the person types, not the saved password filling in
+                            guard didLoadPassword, editingAccount == .password else { return }
+                            try? await Task.sleep(for: .milliseconds(600))
+                            guard !Task.isCancelled else { return }
+                            BannerPasswordStore.save(bannerPassword)
+                        }
+                }
+                Button {
+                    if joinMethod == .password {
+                        BannerPasswordStore.save(bannerPassword)
+                        banner.startHosting(name: bannerName, password: bannerPassword)
+                    } else {
+                        banner.startHosting()
+                    }
+                } label: {
                     Label("Start a Banner", systemImage: "rectangle.split.3x1")
                 }
-                Button { banner.startBrowsing() } label: {
+                .disabled(joinMethod == .password && bannerPassword.isEmpty)
+                Button {
+                    if joinMethod == .password {
+                        BannerPasswordStore.save(bannerPassword)
+                        banner.startBrowsing(name: bannerName, password: bannerPassword)
+                    } else {
+                        banner.startBrowsing()
+                    }
+                } label: {
                     Label("Join a Banner…", systemImage: "rectangle.badge.plus")
                 }
+                .disabled(joinMethod == .password && (bannerPassword.isEmpty || bannerName.trimmingCharacters(in: .whitespaces).isEmpty))
             case .browsing:
-                if banner.nearbyHosts.isEmpty {
+                switch banner.joinStatus {
+                case .connecting(let hostName):
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("Looking for banners nearby…").foregroundStyle(.secondary)
+                        Text("Asking \(hostName)…").foregroundStyle(.secondary)
                     }
-                    LocalNetworkHint()
-                }
-                ForEach(banner.nearbyHosts) { host in
-                    Button { banner.join(host) } label: {
-                        Label("Join \(host.name)", systemImage: "rectangle.badge.plus")
+                    Button("Cancel", role: .cancel) { banner.cancelJoin() }
+                case .waitingForApproval(let hostName, let code):
+                    LabeledContent("Join Code") {
+                        Text(code)
+                            .font(.title2.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
                     }
+                    Text("Check that \(hostName) shows the same code, then let this device in there.")
+                        .foregroundStyle(.secondary)
+                    Button("Cancel", role: .cancel) { banner.cancelJoin() }
+                case .checkingPassword(let hostName):
+                    HStack {
+                        ProgressView().controlSize(.small)
+                        Text("Checking the password with \(hostName)…").foregroundStyle(.secondary)
+                    }
+                    Button("Cancel", role: .cancel) { banner.cancelJoin() }
+                case nil where banner.searchName != nil:
+                    // Joining with a name and password: the banner with that name is joined by itself
+                    if banner.lastError == nil {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text("Looking for \(banner.searchName ?? "")…").foregroundStyle(.secondary)
+                        }
+                        LocalNetworkHint()
+                    } else {
+                        Button("Try Again") { banner.tryAgain() }
+                    }
+                    Button("Stop Looking", role: .cancel) { banner.leave() }
+                case nil:
+                    if banner.nearbyHosts.filter({ !$0.needsPassword }).isEmpty {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text("Looking for banners nearby…").foregroundStyle(.secondary)
+                        }
+                        LocalNetworkHint()
+                    }
+                    // Banners with a password are joined by name and password instead (see above)
+                    ForEach(banner.nearbyHosts.filter { !$0.needsPassword }) { host in
+                        Button { banner.join(host) } label: {
+                            Label("Join \(host.name)", systemImage: "rectangle.badge.plus")
+                        }
+                    }
+                    Button("Stop Looking", role: .cancel) { banner.leave() }
                 }
-                Button("Stop Looking", role: .cancel) { banner.leave() }
             case .hosting:
+                LabeledContent(banner.usesPassword ? "Device Name" : "Seen Nearby As", value: banner.advertisedName)
+                if banner.usesPassword {
+                    Label("Devices that give the password join by themselves.", systemImage: "lock.fill")
+                        .foregroundStyle(.secondary)
+                }
+                if let until = banner.declinesUntil, until > .now {
+                    // After too many wrong passwords
+                    LabeledContent("Declining New Devices") {
+                        Text(timerInterval: Date.now...until, countsDown: true)
+                            .monospacedDigit()
+                    }
+                    Button("Stop Declining") { banner.stopDeclining() }
+                }
+                ForEach(banner.joinRequests) { request in
+                    JoinRequestRow(request: request)
+                }
                 ForEach(Array(banner.devices.enumerated()), id: \.element.id) { index, device in
                     let name = device.id == banner.localDevice.id ? "\(device.name) (this device)" : device.name
                     HStack {
@@ -440,15 +585,28 @@ struct AdvancedSettingsView: View {
         } footer: {
             descriptionText(joinFooter)
         }
+        // Read the saved password once. It's saved a moment after typing stops, not on every
+        // key: writing the Keychain as each letter was typed lost letters typed quickly.
+        .task {
+            guard !didLoadPassword else { return }
+            didLoadPassword = true
+            bannerPassword = BannerPasswordStore.load()
+        }
+        .onDisappear {
+            if didLoadPassword { BannerPasswordStore.save(bannerPassword) }
+        }
     }
 
     private var joinFooter: String {
         switch banner.role {
         case .hosting:
             let reorder = "Put the devices in the order they stand in, from left (top of the list) to right: drag a device up or down by its handle."
-            return "Put the screens side by side in a row. \(reorder) Show Numbers puts each one's place on its screen. Your text, look and movement run across all of them, with letters the same real size on each. Add a gap to let letters pass behind the bezels."
+            let joining = banner.usesPassword
+                ? "Devices that give the password join by themselves; after 5 wrong passwords in a row, new devices are declined for \(BannerSession.declineMinutes) minutes."
+                : "Devices that ask to join wait until you let them in: allow one only if it shows the same code."
+            return "\(joining) Decline for \(BannerSession.declineMinutes) Minutes turns a device away and ignores it for that long. Put the screens side by side in a row. \(reorder) Show Numbers puts each one's place on its screen. Your text, look and movement run across all of them, with letters the same real size on each. Add a gap to let letters pass behind the bezels."
         default:
-            return "Line up several iPhones, iPads and Macs to show one long banner. Start a banner on one, then choose Join a Banner on the others. They find each other nearby, without the internet."
+            return "Line up several iPhones, iPads and Macs to show one long banner. Start a banner on one, then choose Join a Banner on the others. With Join Code, let each one in on the first after checking its code. With Password, enter the same device name and password on every device: the one that starts the banner uses them, and the others find it by that name and join by themselves. They find each other nearby, without the internet or the same Wi-Fi, and everything they send each other is encrypted."
         }
     }
 
@@ -543,4 +701,64 @@ private struct LocalNetworkHint: View {
         "Nothing yet? Every device needs Local Network access for TextFullScreen. On iPhone and iPad, turn it on in Settings › Privacy & Security › Local Network; on a Mac, in System Settings › Privacy & Security › Local Network. All devices also need this same version of the app."
         #endif
     }
+}
+
+/// Host: a device asking to join the banner, with its code and the buttons to let it in or not.
+struct JoinRequestRow: View {
+    let request: BannerSession.JoinRequest
+    private var banner = BannerSession.shared
+
+    init(request: BannerSession.JoinRequest) {
+        self.request = request
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("\(request.name) wants to join", systemImage: "person.badge.clock")
+                .font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Code")
+                    .foregroundStyle(.secondary)
+                Text(request.code)
+                    .font(.title2.monospacedDigit().weight(.semibold))
+            }
+            Text("Allow it only if its screen shows the same code.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Button("Allow") { banner.allow(request) }
+                    .buttonStyle(.borderedProminent)
+                Button("Don't Allow", role: .destructive) { banner.deny(request) }
+                    .buttonStyle(.bordered)
+            }
+            Button("Decline for \(BannerSession.declineMinutes) Minutes", role: .destructive) { banner.declineForMinutes(request) }
+                .buttonStyle(.borderless)
+                .font(.callout)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// How devices get into a banner this device hosts.
+enum BannerJoinMethod: String {
+    /// Each device shows a code; the host's owner checks it matches and lets the device in.
+    case code
+    /// Devices that give the banner's password join by themselves.
+    case password
+}
+
+private extension View {
+    /// Keeps what's typed exactly as typed: on iPhone and iPad the keyboard would otherwise
+    /// capitalize the first letter, so the same password typed on a Mac wouldn't match.
+    func exactTextEntry() -> some View {
+        #if os(iOS)
+        self.textInputAutocapitalization(.never).autocorrectionDisabled()
+        #else
+        self.autocorrectionDisabled()
+        #endif
+    }
+}
+
+private enum AccountField: Hashable {
+    case name, password
 }

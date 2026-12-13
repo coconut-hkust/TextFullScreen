@@ -184,13 +184,32 @@ struct GIFDocument: FileDocument {
 /// The share sheet for a GIF file, so Save Image keeps it animated in Photos.
 @MainActor
 func presentGIFShareSheet(_ result: GIFMaker.Result, onDone: @escaping () -> Void) {
-    let url = FileManager.default.temporaryDirectory.appending(path: result.name + ".gif")
-    guard (try? result.data.write(to: url, options: .atomic)) != nil else { onDone(); return }
+    // Earlier versions left each GIF loose in the temporary folder; clear any still there
+    let temporary = FileManager.default.temporaryDirectory
+    for leftover in (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? []
+    where leftover.pathExtension.lowercased() == "gif" || leftover.lastPathComponent.hasPrefix("GIF-") {
+        try? FileManager.default.removeItem(at: leftover)
+    }
+    // In a folder of its own, so the file keeps its name (the text it shows) without clashing
+    let folder = temporary.appending(path: "GIF-" + UUID().uuidString)
+    let url = folder.appending(path: result.name + ".gif")
+    // The GIF shows the person's text, and maybe a Mirror camera picture, so it's deleted as soon
+    // as the share sheet is done with it rather than left in the app's temporary folder
+    let cleanUp = { try? FileManager.default.removeItem(at: folder) }
+    guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil,
+          (try? result.data.write(to: url, options: [.atomic, .completeFileProtection])) != nil else {
+        cleanUp(); onDone(); return
+    }
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    guard var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else { onDone(); return }
+    guard var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController else {
+        cleanUp(); onDone(); return
+    }
     while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
     let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    controller.completionWithItemsHandler = { _, _, _, _ in onDone() }
+    controller.completionWithItemsHandler = { _, _, _, _ in
+        cleanUp()
+        onDone()
+    }
     if let popover = controller.popoverPresentationController {
         popover.sourceView = top.view
         popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)

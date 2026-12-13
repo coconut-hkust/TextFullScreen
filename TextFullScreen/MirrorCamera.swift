@@ -383,14 +383,16 @@ import UIKit
         }
         #else
         // A Mac app stays on screen while another app is in front, and the mirror may well be
-        // full screen on a second display then, so the camera only stops when the app is hidden.
-        observe(NSApplication.didHideNotification) { camera in
-            camera.appIsActive = false
-            camera.sync()
-        }
-        observe(NSApplication.didUnhideNotification) { camera in
-            camera.appIsActive = true
-            camera.sync()
+        // full screen on a second display then, so the camera only stops when none of the app's
+        // windows can be seen: the app is hidden (⌘H), its windows are minimised to the Dock or
+        // covered completely, or the screen is locked or asleep.
+        for name in [NSApplication.didHideNotification, NSApplication.didUnhideNotification,
+                     NSApplication.didChangeOcclusionStateNotification,
+                     NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
+            observe(name) { camera in
+                camera.appIsActive = Self.appCanBeSeen
+                camera.sync()
+            }
         }
         observe(NSApplication.didBecomeActiveNotification) { camera in
             camera.refreshAccess()
@@ -398,6 +400,14 @@ import UIKit
         }
         #endif
     }
+
+    #if os(macOS)
+    /// Whether any of the app's windows can be seen now.
+    private static var appCanBeSeen: Bool {
+        !NSApp.isHidden && NSApp.occlusionState.contains(.visible)
+            && NSApp.windows.contains { $0.isVisible && !$0.isMiniaturized }
+    }
+    #endif
 
     /// Runs `handler` on the main thread each time `name` is posted.
     private func observe(
@@ -470,11 +480,14 @@ nonisolated final class CameraEngine: @unchecked Sendable {
         }
     }
 
-    /// Stops the session if it's running.
+    /// Stops the session if it's running, and lets go of the last frame, so no picture of the
+    /// person in front of the camera stays in memory once it's off.
     func halt() {
         queue.async { [self] in
             wantsRunning = false
             if session.isRunning { session.stopRunning() }
+            // After any frame still on its way in
+            frameQueue.async { [frames] in frames.clear() }
         }
     }
 

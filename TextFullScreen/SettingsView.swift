@@ -568,7 +568,7 @@ struct SavedSettingsSection: View {
                     .confirmationDialog("Load the default settings?", isPresented: $isConfirmingDefaults) {
                         Button("Load Defaults", role: .destructive) { settings.loadDefaults() }
                     } message: {
-                        Text("Every setting goes back to how the app first starts: the font, color, gradient, size, moving, effects, animations and appearance, and the wallpaper is turned off. All saved colors are removed. Your saved slots, added photos and saved wallpaper colors are kept.")
+                        Text("Every setting goes back to how the app first starts: the font, color, gradient, size, moving, effects, animations and appearance, and the wallpaper is turned off. All saved colors and the last text shown are removed. Your saved slots, added photos and saved wallpaper colors are kept.")
                     }
             }
             .buttonStyle(.bordered)

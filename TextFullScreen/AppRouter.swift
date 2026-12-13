@@ -15,6 +15,10 @@ final class AppRouter {
         case write
         /// Show this text full screen, with the text box put away.
         case show(String)
+        /// Text from a textfullscreen://show link, which any web page or app can open: it's shown
+        /// only once the person says so, as it would replace what's on screen (and, while hosting
+        /// Join Devices, on every joined device).
+        case showFromLink(String)
         /// Show the text that was shown last, full screen.
         case lastText
         /// Put this text in the text box, leaving the text box shown or hidden as it is
@@ -35,6 +39,15 @@ final class AppRouter {
     /// The UserDefaults key the last shown text is kept under, for `lastText`.
     nonisolated static let lastTextKey = "lastText"
 
+    /// Forgets the last shown text, as when the text box is cleared or the defaults are loaded,
+    /// so it's no longer kept on the device or shown under Show Last Text.
+    static func forgetLastText() {
+        UserDefaults.standard.removeObject(forKey: lastTextKey)
+        #if os(iOS)
+        QuickActions.refresh()
+        #endif
+    }
+
     /// Reads a textfullscreen:// link: textfullscreen://write, textfullscreen://last, or
     /// textfullscreen://show?text=Hello.
     nonisolated static func action(for url: URL) -> Action? {
@@ -45,7 +58,7 @@ final class AppRouter {
         case "show":
             let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "text" }?.value ?? ""
-            return text.isEmpty ? .write : .show(text)
+            return text.isEmpty ? .write : .showFromLink(text)
         default: return nil
         }
     }

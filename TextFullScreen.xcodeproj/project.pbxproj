@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		7A5C0100000000000000A00C /* TextFullScreenWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A5C0100000000000000A001 /* TextFullScreenWidgets.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7A5C0100000000000000A00C /* TextFullScreenWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A5C0100000000000000A001 /* TextFullScreenWidgets.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -35,14 +35,14 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		F7D9F5882ED4308000E91C0F /* TextFullScreen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TextFullScreen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A5C0100000000000000A001 /* TextFullScreenWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TextFullScreenWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F7D9F5882ED4308000E91C0F /* TextFullScreen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TextFullScreen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		F7D9F58A2ED4308000E91C0F /* TextFullScreen */ = {
+		7A5C0100000000000000A002 /* TextFullScreenWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = TextFullScreen;
+			path = TextFullScreenWidgets;
 			sourceTree = "<group>";
 		};
 		7A5C0100000000000000A003 /* Shared */ = {
@@ -50,22 +50,22 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
-		7A5C0100000000000000A002 /* TextFullScreenWidgets */ = {
+		F7D9F58A2ED4308000E91C0F /* TextFullScreen */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = TextFullScreenWidgets;
+			path = TextFullScreen;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		F7D9F5852ED4308000E91C0F /* Frameworks */ = {
+		7A5C0100000000000000A006 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7A5C0100000000000000A006 /* Frameworks */ = {
+		F7D9F5852ED4308000E91C0F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -97,31 +97,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		F7D9F5872ED4308000E91C0F /* TextFullScreen */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = F7D9F5932ED4308100E91C0F /* Build configuration list for PBXNativeTarget "TextFullScreen" */;
-			buildPhases = (
-				F7D9F5842ED4308000E91C0F /* Sources */,
-				F7D9F5852ED4308000E91C0F /* Frameworks */,
-				F7D9F5862ED4308000E91C0F /* Resources */,
-				7A5C0100000000000000A00B /* Embed Foundation Extensions */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				7A5C0100000000000000A00D /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				F7D9F58A2ED4308000E91C0F /* TextFullScreen */,
-				7A5C0100000000000000A003 /* Shared */,
-			);
-			name = TextFullScreen;
-			packageProductDependencies = (
-			);
-			productName = TextFullScreen;
-			productReference = F7D9F5882ED4308000E91C0F /* TextFullScreen.app */;
-			productType = "com.apple.product-type.application";
-		};
 		7A5C0100000000000000A004 /* TextFullScreenWidgets */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7A5C0100000000000000A008 /* Build configuration list for PBXNativeTarget "TextFullScreenWidgets" */;
@@ -145,6 +120,31 @@
 			productReference = 7A5C0100000000000000A001 /* TextFullScreenWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		F7D9F5872ED4308000E91C0F /* TextFullScreen */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F7D9F5932ED4308100E91C0F /* Build configuration list for PBXNativeTarget "TextFullScreen" */;
+			buildPhases = (
+				F7D9F5842ED4308000E91C0F /* Sources */,
+				F7D9F5852ED4308000E91C0F /* Frameworks */,
+				F7D9F5862ED4308000E91C0F /* Resources */,
+				7A5C0100000000000000A00B /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7A5C0100000000000000A00D /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				7A5C0100000000000000A003 /* Shared */,
+				F7D9F58A2ED4308000E91C0F /* TextFullScreen */,
+			);
+			name = TextFullScreen;
+			packageProductDependencies = (
+			);
+			productName = TextFullScreen;
+			productReference = F7D9F5882ED4308000E91C0F /* TextFullScreen.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -155,11 +155,11 @@
 				LastSwiftUpdateCheck = 2610;
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
-					F7D9F5872ED4308000E91C0F = {
-						CreatedOnToolsVersion = 26.1.1;
-					};
 					7A5C0100000000000000A004 = {
 						CreatedOnToolsVersion = 27.2;
+					};
+					F7D9F5872ED4308000E91C0F = {
+						CreatedOnToolsVersion = 26.1.1;
 					};
 				};
 			};
@@ -184,14 +184,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		F7D9F5862ED4308000E91C0F /* Resources */ = {
+		7A5C0100000000000000A007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7A5C0100000000000000A007 /* Resources */ = {
+		F7D9F5862ED4308000E91C0F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -201,14 +201,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		F7D9F5842ED4308000E91C0F /* Sources */ = {
+		7A5C0100000000000000A005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7A5C0100000000000000A005 /* Sources */ = {
+		F7D9F5842ED4308000E91C0F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -220,15 +220,81 @@
 /* Begin PBXTargetDependency section */
 		7A5C0100000000000000A00D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			platformFilters = (
-				ios,
-			);
+			platformFilter = ios;
 			target = 7A5C0100000000000000A004 /* TextFullScreenWidgets */;
 			targetProxy = 7A5C0100000000000000A00E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		7A5C0100000000000000A009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 13;
+				DEVELOPMENT_TEAM = VS45KW79QU;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "TextFullScreenWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = TextFullScreen;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.013;
+				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG WIDGET_EXTENSION $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7A5C0100000000000000A00A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 13;
+				DEVELOPMENT_TEAM = VS45KW79QU;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "TextFullScreenWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = TextFullScreen;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.013;
+				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "WIDGET_EXTENSION $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		F7D9F5912ED4308100E91C0F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -355,7 +421,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
@@ -382,7 +448,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 1.012;
+				MARKETING_VERSION = 1.013;
 				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -405,7 +471,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
@@ -432,7 +498,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 1.012;
+				MARKETING_VERSION = 1.013;
 				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -449,77 +515,18 @@
 			};
 			name = Release;
 		};
-		7A5C0100000000000000A009 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
-				DEVELOPMENT_TEAM = VS45KW79QU;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "TextFullScreenWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = TextFullScreen;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.012;
-				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen.Widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG WIDGET_EXTENSION $(inherited)";
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		7A5C0100000000000000A00A /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
-				DEVELOPMENT_TEAM = VS45KW79QU;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "TextFullScreenWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = TextFullScreen;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.012;
-				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen.Widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "WIDGET_EXTENSION $(inherited)";
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		7A5C0100000000000000A008 /* Build configuration list for PBXNativeTarget "TextFullScreenWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A5C0100000000000000A009 /* Debug */,
+				7A5C0100000000000000A00A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		F7D9F5832ED4308000E91C0F /* Build configuration list for PBXProject "TextFullScreen" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -534,15 +541,6 @@
 			buildConfigurations = (
 				F7D9F5942ED4308100E91C0F /* Debug */,
 				F7D9F5952ED4308100E91C0F /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		7A5C0100000000000000A008 /* Build configuration list for PBXNativeTarget "TextFullScreenWidgets" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				7A5C0100000000000000A009 /* Debug */,
-				7A5C0100000000000000A00A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

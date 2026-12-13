@@ -519,6 +519,8 @@ struct DisplaySettings: nonisolated DynamicProperty {
         for key in ["gifSize", "colorPadTab", "colorPadSliderMode"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
+        // And the last text shown, kept for Show Last Text
+        AppRouter.forgetLastText()
     }
 
     func clear(slot: Int) {

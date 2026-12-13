@@ -13,6 +13,13 @@ struct ContentView: View {
     @FocusState private var isFocused: Bool
     /// True while text from another app is dragged over the window.
     @State private var isDropTargeted = false
+    /// Text from a textfullscreen://show link, waiting for the person to say it may be shown.
+    @State private var linkText: String?
+    /// Set by Write Text, which empties the text box to start something new: that keeps the last
+    /// text for Show Last Text, where clearing the box by hand forgets it.
+    @State private var isStartingNewText = false
+    /// Host: the request to join shown in the alert, if any.
+    @State private var promptedJoinRequest: BannerSession.JoinRequest?
     #if os(macOS)
     @State private var isFullScreen: Bool = false
     /// The settings shown inside this window, as they are while it's full screen.
@@ -23,6 +30,7 @@ struct ContentView: View {
     @State private var isFullScreen: Bool = true // iPhone and iPad apps always fill the screen, so they get the full-screen look
     #endif
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.fontResolutionContext) private var fontContext
     @State private var zoomAtPinchStart: Double?
     /// The Saved Settings sidebar on the right, opened by dragging or swiping to the left.
     @State private var isSavedSidebarShown = false
@@ -285,6 +293,14 @@ struct ContentView: View {
         .overlay {
             if isDropTargeted { dropHighlight }
         }
+        // Joining someone's banner: the code to check against the host's screen, front and centre
+        .overlay {
+            if let status = banner.joinStatus {
+                JoinCodeCard(status: status) { banner.cancelJoin() }
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: banner.joinStatus)
         .appAppearance(settings.appScheme)
         // Pinch to zoom the Mirror camera
         .simultaneousGesture(MagnifyGesture()
@@ -300,22 +316,69 @@ struct ContentView: View {
         // Settings' Export as GIF draws what's shown here; joined devices are sent it too
         .onChange(of: currentScene, initial: true) { _, scene in
             AppRouter.shared.currentScene = scene
-            if banner.role == .hosting, let scene, let data = try? JSONEncoder().encode(scene) {
-                banner.publish(scene: data)
+            // No scene (the text was cleared) goes out too, so the joined screens go blank
+            if banner.role == .hosting {
+                banner.publish(scene: scene.flatMap(bannerData))
             }
         }
         .onChange(of: banner.devices) {
             // Someone joined: send them the scene
-            if banner.role == .hosting, let scene = currentScene, let data = try? JSONEncoder().encode(scene) {
-                banner.publish(scene: data)
+            if banner.role == .hosting {
+                banner.publish(scene: currentScene.flatMap(bannerData))
             }
         }
         // Shortcuts, controls, widgets and textfullscreen:// links
         .onChange(of: AppRouter.shared.pending, initial: true) { _, action in perform(action) }
         // Kept for Show Last Text
         .onChange(of: text) { _, newText in
-            if !newText.isEmpty { UserDefaults.standard.set(newText, forKey: AppRouter.lastTextKey) }
+            if !newText.isEmpty {
+                UserDefaults.standard.set(newText, forKey: AppRouter.lastTextKey)
+                isStartingNewText = false
+            } else if isStartingNewText {
+                isStartingNewText = false
+            } else {
+                AppRouter.forgetLastText()
+            }
             AppRouter.shared.currentText = newText
+        }
+        // Host: a device asking to join the banner, wherever the host is in the app. One at a
+        // time; when the shown one is answered (here or in Settings) or gives up, the next follows.
+        .onChange(of: banner.joinRequests, initial: true) { _, requests in
+            if let shown = promptedJoinRequest, !requests.contains(shown) {
+                promptedJoinRequest = nil
+            }
+            guard promptedJoinRequest == nil, let next = requests.first else { return }
+            Task {
+                // Give the alert just closed time to go before the next one comes
+                try? await Task.sleep(for: .milliseconds(400))
+                if promptedJoinRequest == nil, banner.joinRequests.contains(next) {
+                    promptedJoinRequest = next
+                }
+            }
+        }
+        .alert(joinRequestTitle, isPresented: Binding(
+            get: { promptedJoinRequest != nil },
+            set: { if !$0 { promptedJoinRequest = nil } }
+        ), presenting: promptedJoinRequest) { request in
+            Button("Allow") { banner.allow(request) }
+            Button("Decline for \(BannerSession.declineMinutes) Minutes", role: .destructive) { banner.declineForMinutes(request) }
+            Button("Don't Allow", role: .cancel) { banner.deny(request) }
+        } message: { request in
+            Text("Allow it only if its screen shows the code \(request.code).")
+        }
+        .alert("Show text from a link?", isPresented: Binding(
+            get: { linkText != nil },
+            set: { if !$0 { linkText = nil } }
+        ), presenting: linkText) { shown in
+            Button("Show") { perform(.show(shown)) }
+            Button("Cancel", role: .cancel) {}
+        } message: { shown in
+            let preview = shown.count > 200 ? String(shown.prefix(200)) + "…" : shown
+            if banner.role == .hosting {
+                Text("“\(preview)”\n\nIt will also be shown on every device joined to your banner.")
+            } else {
+                Text("“\(preview)”")
+            }
         }
         // Joining someone else's banner puts the sidebar away (the host keeps it)
         .onChange(of: isBannerMember) { _, isMember in
@@ -436,6 +499,14 @@ struct ContentView: View {
         }
     }
 
+    /// Host: the scene as sent to joined devices, with this device's line spacing, so they size and
+    /// move the text exactly as this one does (Mac and iOS measure the system font differently).
+    private func bannerData(_ scene: TextScene) -> Data? {
+        var scene = scene
+        scene.lineMetrics = TextScene.LineMetrics(scene.font.font(size: 100, weight: scene.weight).resolve(in: fontContext).ctFont)
+        return try? JSONEncoder().encode(scene)
+    }
+
     /// The scene a banner shows: this device's own when hosting, otherwise the host's.
     private var bannerScene: TextScene? {
         banner.role == .hosting
@@ -539,6 +610,11 @@ struct ContentView: View {
         return EdgeInsets(top: gap, leading: 0, bottom: gap, trailing: gap)
     }
 
+    private var joinRequestTitle: String {
+        guard let request = promptedJoinRequest else { return "" }
+        return "Let \(request.name) join your banner?"
+    }
+
     /// Carries out an action from a shortcut, control, widget or link.
     private func perform(_ action: AppRouter.Action?) {
         guard let action else { return }
@@ -546,6 +622,7 @@ struct ContentView: View {
         withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
             switch action {
             case .write:
+                if !text.isEmpty { isStartingNewText = true }
                 text = ""
                 isInputVisible = true
                 isFocused = true
@@ -560,6 +637,8 @@ struct ContentView: View {
                 isFocused = last.isEmpty
             case .replaceText(let replacement):
                 text = replacement
+            case .showFromLink(let shown):
+                linkText = shown
             }
         }
     }
@@ -793,5 +872,47 @@ struct VisualEffectBlur: UIViewRepresentable {
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View {
         ContentView()
+    }
+}
+
+/// Shown on a device joining a banner: while it connects, then the six-digit code that the host
+/// shows too. The person checks the two match before letting this device in on the host.
+private struct JoinCodeCard: View {
+    let status: BannerSession.JoinStatus
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            switch status {
+            case .connecting(let hostName):
+                ProgressView()
+                Text("Asking \(hostName)…")
+                    .font(.headline)
+            case .waitingForApproval(let hostName, let code):
+                Text("Join Code")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(code)
+                    .font(.system(size: 56, weight: .bold, design: .rounded).monospacedDigit())
+                    .accessibilityLabel(code.filter(\.isNumber).map { String($0) }.joined(separator: " "))
+                Text("Check that \(hostName) shows the same code, then let this device in there.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .checkingPassword(let hostName):
+                ProgressView()
+                Text("Checking the password with \(hostName)…")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+            }
+            Button("Cancel", role: .cancel, action: cancel)
+                .buttonStyle(.bordered)
+        }
+        .padding(28)
+        .frame(maxWidth: 340)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28))
+        .shadow(color: .black.opacity(0.15), radius: 20, y: 8)
+        .padding(24)
     }
 }

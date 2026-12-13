@@ -16,7 +16,7 @@ Runs on **iPhone, iPad and Mac** from one SwiftUI project.
 - **Animations.** Pulse, Wave, Bounce, Shake, Reflection (a rippling mirror image) and Rainbow Trail (each word in its own color, with a trail shading into the next word's), on still or moving text.
 - **Mirror.** Use the camera as the wallpaper, like a mirror, and pinch to zoom. Camera access is only asked for when you choose it.
 - **Export as GIF.** Save the text with its background, effects and movement as an animated GIF that loops.
-- **Join Devices.** Line up several iPhones, iPads and Macs to show one long banner, moving across all the screens in sync, with letters the same real size on each. No internet needed.
+- **Join Devices.** Line up several iPhones, iPads and Macs to show one long banner, moving across all the screens in sync, with letters the same real size on each. No internet needed. Devices join by matching a 6-digit code or with a device name and password, and everything they send each other is encrypted.
 - **Shortcuts.** Open the app ready to type, or showing a message, from a Lock Screen or Control Center control, a widget, the app icon's menu, the Action button, Siri or Spotlight.
 - **Sharp emoji.** Emoji are drawn with a vector emoji font (Twemoji), so they stay crisp at full-screen size. Switch it off in Settings for Apple's emoji.
 - **Dark Mode.** A black page with white text, following the system or set to Light or Dark in Settings.

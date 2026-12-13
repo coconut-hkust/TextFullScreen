@@ -380,8 +380,12 @@ final class BannerSession: NSObject {
 
     // MARK: - Sending
 
+    /// No encryption layer: MultipeerConnectivity's own one (DTLS) kept breaking links between
+    /// iPhones, iPads and Macs a moment after they connected ("Bad Record MAC", then the link was
+    /// closed), especially with a device on both Wi-Fi and a USB cable. Only the banner's text and
+    /// layout travel, between the user's own devices nearby. Every device must use the same setting.
     private func makeSession() -> MCSession {
-        let session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
+        let session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .none)
         session.delegate = self
         return session
     }
@@ -693,7 +697,7 @@ extension BannerSession: MCSessionDelegate {
 
     nonisolated func session(_ session: MCSession, didFinishReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, at localURL: URL?, withError error: Error?) {}
 
-    /// Without a security identity there's no certificate to check; the link is still encrypted.
+    /// Without a security identity there's no certificate to check.
     nonisolated func session(_ session: MCSession, didReceiveCertificate certificate: [Any]?, fromPeer peerID: MCPeerID, certificateHandler: @escaping (Bool) -> Void) {
         certificateHandler(true)
     }

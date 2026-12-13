@@ -328,6 +328,7 @@ struct AdvancedSettingsView: View {
                         ProgressView().controlSize(.small)
                         Text("Looking for banners nearby…").foregroundStyle(.secondary)
                     }
+                    LocalNetworkHint()
                 }
                 ForEach(banner.nearbyHosts) { host in
                     Button { banner.join(host) } label: {
@@ -349,6 +350,7 @@ struct AdvancedSettingsView: View {
                         ProgressView().controlSize(.small)
                         Text("Waiting for other devices to join…").foregroundStyle(.secondary)
                     }
+                    LocalNetworkHint()
                 }
                 Toggle("Show Numbers on Screens", isOn: Binding(get: { banner.showsNumbers }, set: { banner.showsNumbers = $0 }))
                 titled("Gap Between Screens") {
@@ -455,4 +457,32 @@ struct AdvancedSettingsView: View {
 
 #Preview {
     AdvancedSettingsView()
+}
+
+/// Shown when nothing has turned up after a few seconds: the usual reason is that Local Network
+/// access is off for the app on one of the devices, which blocks finding and being found.
+private struct LocalNetworkHint: View {
+    @State private var isShown = false
+
+    var body: some View {
+        Group {
+            if isShown {
+                Text(Self.message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(6))
+            withAnimation { isShown = true }
+        }
+    }
+
+    private static var message: String {
+        #if os(macOS)
+        "Nothing yet? Every device needs Local Network access for TextFullScreen. On a Mac, turn it on in System Settings › Privacy & Security › Local Network; on iPhone and iPad, in Settings › Privacy & Security › Local Network. All devices also need this same version of the app."
+        #else
+        "Nothing yet? Every device needs Local Network access for TextFullScreen. On iPhone and iPad, turn it on in Settings › Privacy & Security › Local Network; on a Mac, in System Settings › Privacy & Security › Local Network. All devices also need this same version of the app."
+        #endif
+    }
 }

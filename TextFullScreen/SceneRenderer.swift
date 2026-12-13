@@ -88,8 +88,8 @@ struct SceneRenderer {
             break
 
         case .glow:
-            let radius = em * (0.06 + 0.2 * strength)
-            let color = effects.color
+            let radius = em * (0.03 + 0.12 * strength)
+            let color = glowColor
             for (scale, opacity) in [(1.0, 0.85), (0.35, 0.9)] {
                 ctx.drawLayer { layer in
                     layer.addFilter(.blur(radius: min(radius * scale, 160)))
@@ -137,6 +137,14 @@ struct SceneRenderer {
                 pass.drawNatural(&layer)
             }
         }
+    }
+
+    /// The color glow uses, or nil to glow in the letters' own colors. Dark plain text would glow
+    /// dark, like a smudge, so it glows warm gold instead.
+    private var glowColor: TextColor? {
+        if let color = effects.color { return color }
+        if scene.gradient != nil { return nil }
+        return scene.color.luminance < 0.2 ? TextColor(hex: "#FFC83D") : nil
     }
 
     /// The color neon glows in, or nil to glow in the letters' own colors.
@@ -245,18 +253,20 @@ struct SceneRenderer {
     /// away from the way the text moves; still text trails down to the right, and the trail
     /// stretches and shrinks.
     private func drawTrail(_ ctx: inout GraphicsContext, pass: TextPass) {
-        let steps = 7
+        let steps = 6
         var direction: CGVector
         var spacing = em * 0.05
         switch scene.mode {
         case .moving(let way, _, _, _):
             switch way {
-            case .left: direction = CGVector(dx: 1, dy: 0)
-            case .right: direction = CGVector(dx: -1, dy: 0)
-            case .up: direction = CGVector(dx: 0, dy: 1)
-            case .down: direction = CGVector(dx: 0, dy: -1)
+            // Behind the words and a little to the side, so the copies stack up beside the
+            // letters instead of running into the next ones
+            case .left: direction = CGVector(dx: 0.8, dy: 0.6)
+            case .right: direction = CGVector(dx: -0.8, dy: 0.6)
+            case .up: direction = CGVector(dx: 0.6, dy: 0.8)
+            case .down: direction = CGVector(dx: 0.6, dy: -0.8)
             }
-            spacing = em * 0.07
+            spacing = em * 0.03
         default:
             direction = CGVector(dx: 0.6, dy: 0.8)
             spacing *= 0.6 + 0.4 * CGFloat((1 - cos(2 * .pi * fraction(t / 1.6))) / 2)
@@ -264,7 +274,7 @@ struct SceneRenderer {
         for step in stride(from: steps, through: 1, by: -1) {
             let share = Double(step) / Double(steps)
             var copy = ctx
-            copy.opacity = 1 - 0.6 * share
+            copy.opacity = 1 - 0.7 * share
             copy.translateBy(x: direction.dx * spacing * CGFloat(step), y: direction.dy * spacing * CGFloat(step))
             pass.drawGlyphs(&copy, shading: .color(.black), colors: nil) { cluster in
                 wordColor(cluster.word).mixed(with: wordColor(cluster.word + 1), by: share)

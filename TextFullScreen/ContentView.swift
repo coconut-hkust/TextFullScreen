@@ -32,7 +32,10 @@ struct ContentView: View {
         ZStack {
             // 1. Background Handling
             Group {
-                if let background = settings.activeBackground {
+                if banner.isActive {
+                    // Every screen of a banner shows the host's plain page, not its own wallpaper
+                    (bannerScene?.pageIsDark ?? isDark) ? Color.black : Color.white
+                } else if let background = settings.activeBackground {
                     // The chosen photo, color or gradient, in full screen and in a window alike
                     WallpaperBackgroundView(background: background) { plainBackground }
                 } else {
@@ -292,7 +295,8 @@ struct ContentView: View {
         }
         return TextScene(
             text: text, font: settings.font, weight: settings.weight,
-            color: settings.textColor(in: textColorScheme, onPlainBackground: settings.activeBackground == nil),
+            // A banner shows on the plain page on every screen, whatever this device's wallpaper is
+            color: settings.textColor(in: textColorScheme, onPlainBackground: settings.activeBackground == nil || banner.isActive),
             gradient: settings.gradient, sharpEmoji: settings.sharpEmoji, mode: mode,
             effects: settings.effects, pageIsDark: isDark
         )
@@ -303,9 +307,7 @@ struct ContentView: View {
     @ViewBuilder
     private func bannerSlice(_ slice: BannerSlice) -> some View {
         let perMillimetre = banner.localDevice.pointsPerMillimetre
-        let scene: TextScene? = banner.role == .hosting
-            ? currentScene
-            : banner.scene.flatMap { try? JSONDecoder().decode(TextScene.self, from: $0) }
+        let scene = bannerScene
         ZStack {
             if let scene {
                 SceneView(
@@ -329,6 +331,13 @@ struct ContentView: View {
                     .minimumScaleFactor(0.2)
             }
         }
+    }
+
+    /// The scene a banner shows: this device's own when hosting, otherwise the host's.
+    private var bannerScene: TextScene? {
+        banner.role == .hosting
+            ? currentScene
+            : banner.scene.flatMap { try? JSONDecoder().decode(TextScene.self, from: $0) }
     }
 
     /// Carries out an action from a shortcut, control, widget or link.

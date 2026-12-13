@@ -469,6 +469,8 @@ struct WallpaperPicker: View {
     @State private var isGradientPadShown = false
     @State private var export: ExportedWallpaper?
     @State private var isCameraDenied = false
+    /// A photo or saved color that saved slots use, waiting for "remove anyway?".
+    @State private var removal: WallpaperRemoval?
     #if os(macOS)
     @State private var isFileImporterShown = false
     #else
@@ -534,6 +536,16 @@ struct WallpaperPicker: View {
         }
         #endif
         .wallpaperExporter($export)
+        .alert(
+            removal?.title ?? "",
+            isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
+            presenting: removal
+        ) { removal in
+            Button(removal.buttonTitle, role: .destructive) { removal.perform() }
+            Button("Cancel", role: .cancel) {}
+        } message: { removal in
+            Text(removal.message)
+        }
         .alert("This picture couldn't be opened.", isPresented: $isImportFailed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -769,7 +781,17 @@ struct WallpaperPicker: View {
         export = ExportedWallpaper(background, dark: colorScheme == .dark)
     }
 
+    /// Removes a saved color or gradient, asking first when a saved slot uses it.
     private func removeFill(_ fill: WallpaperFill) {
+        let slots = settings.slots(usingWallpaper: fill.id)
+        guard slots.isEmpty else {
+            removal = WallpaperRemoval(kind: fill.color != nil ? "color" : "gradient", slots: slots) { removeFillNow(fill) }
+            return
+        }
+        removeFillNow(fill)
+    }
+
+    private func removeFillNow(_ fill: WallpaperFill) {
         if settings.wallpaperID == fill.id.uuidString {
             // Back to the Color or Gradient tile it was made from
             settings.wallpaperID = fill.color != nil ? WallpaperBackground.colorID : WallpaperBackground.gradientID
@@ -903,7 +925,17 @@ struct WallpaperPicker: View {
         }
     }
 
+    /// Removes a photo, asking first when a saved slot uses it.
     private func remove(_ wallpaper: Wallpaper) {
+        let slots = settings.slots(usingWallpaper: wallpaper.id)
+        guard slots.isEmpty else {
+            removal = WallpaperRemoval(kind: "photo", slots: slots) { removeNow(wallpaper) }
+            return
+        }
+        removeNow(wallpaper)
+    }
+
+    private func removeNow(_ wallpaper: Wallpaper) {
         let remaining = settings.wallpapers.filter { $0.id != wallpaper.id }
         if settings.wallpaperID == wallpaper.id.uuidString {
             settings.wallpaperID = remaining.first?.id.uuidString ?? ""
@@ -913,6 +945,26 @@ struct WallpaperPicker: View {
         }
         let id = wallpaper.id
         Task.detached { WallpaperFiles.remove(id: id) }
+    }
+}
+
+/// "Remove anyway?" for a photo or saved color that saved slots use.
+private struct WallpaperRemoval {
+    /// "photo", "color" or "gradient".
+    var kind: String
+    var slots: [Int]
+    var perform: () -> Void
+
+    var title: String { "Remove this \(kind)?" }
+    var buttonTitle: String { "Remove \(kind.capitalized)" }
+
+    var message: String {
+        let names = slots.map { "Slot \($0)" }
+        let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names[0]
+        let verb = names.count > 1 ? "use" : "uses"
+        let their = names.count > 1 ? "their" : "its"
+        let they = names.count > 1 ? "those slots turns" : "that slot turns"
+        return "\(list) \(verb) this \(kind) as \(their) wallpaper. After it's removed, loading \(they) the wallpaper off."
     }
 }
 

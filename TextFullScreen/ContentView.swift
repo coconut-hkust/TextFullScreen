@@ -24,6 +24,18 @@ struct ContentView: View {
     #endif
     @Environment(\.colorScheme) private var colorScheme
     @State private var zoomAtPinchStart: Double?
+    /// The Saved Settings sidebar on the right, opened by dragging or swiping to the left.
+    @State private var isSavedSidebarShown = false
+    /// How far a drag or trackpad swipe has moved the sidebar (negative to the left), while
+    /// one is under way. The sidebar follows it, then settles open or shut when it's let go.
+    @State private var sidebarDrag: CGFloat?
+    /// For a touch or mouse drag: true once it's known to be sideways, false for up and down.
+    @State private var isSidebarDragSideways: Bool?
+    /// True while the sidebar springs open or shut after a drag or a button.
+    @State private var isSidebarSettling = false
+    #if os(macOS)
+    @State private var swipeWatcher = TrackpadSwipeWatcher()
+    #endif
     private var banner = BannerSession.shared
     /// Font and scrolling preferences, shared with the Settings window.
     private var settings = DisplaySettings()
@@ -81,6 +93,10 @@ struct ContentView: View {
                             .onTapGesture(perform: toggleInputPanel)
                     }
                 }
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                .contentShape(Rectangle())
+                // Drag to the left to pull out Saved Settings, to the right to push them away
+                .simultaneousGesture(sidebarDragGesture)
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
                 AppRouter.shared.displaySize = size
@@ -159,6 +175,19 @@ struct ContentView: View {
                             .buttonStyle(PlainButtonStyle())
                         }
 
+                        // Saved Settings sidebar
+                        Button { sidebarSwipe(isSavedSidebarShown ? .trailing : .leading) } label: {
+                            Image(systemName: "sidebar.right")
+                                .font(.system(size: 19))
+                                .foregroundColor(.secondary)
+                                .padding(.vertical, 15)
+                                .padding(.trailing, 12)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .keyboardShortcut("s", modifiers: [.control, .command])
+                        .help("Saved Settings (swipe or drag to the left)")
+                        .accessibilityLabel("Saved Settings")
+
                         // Settings Button (font, scrolling)
                         SettingsButton(openInWindow: settingsInWindowAction) {
                             Image(systemName: "gearshape.fill")
@@ -188,6 +217,63 @@ struct ContentView: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .zIndex(2)
+            }
+
+            // A short notice at the top, e.g. that a loaded slot's wallpaper had been removed
+            if let notice = AppRouter.shared.notice {
+                VStack {
+                    Label(notice, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout.weight(.medium))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(.regularMaterial, in: Capsule())
+                        .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+                        .padding(.top, 24)
+                        .onTapGesture { withAnimation { AppRouter.shared.notice = nil } }
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .zIndex(4)
+                .task(id: notice) {
+                    try? await Task.sleep(for: .seconds(5))
+                    withAnimation { AppRouter.shared.notice = nil }
+                }
+            }
+
+            // While Saved Settings is open, a click or tap anywhere else only closes it: the text,
+            // the text box and its buttons underneath don't get it. Dragging here still moves it.
+            if isSavedSidebarShown && !banner.isActive {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .onTapGesture { sidebarSwipe(.trailing) }
+                    .simultaneousGesture(sidebarDragGesture)
+                    .accessibilityLabel("Close Saved Settings")
+                    .accessibilityAddTraits(.isButton)
+                    .zIndex(2.5)
+            }
+
+            // 4. Saved Settings, down the right side with a gap above and below
+            if (isSavedSidebarShown || sidebarDrag != nil) && !banner.isActive {
+                HStack {
+                    Spacer(minLength: 0)
+                    SavedSettingsSidebar(text: text, screenSize: AppRouter.shared.displaySize,
+                                         isMoving: sidebarDrag != nil || isSidebarSettling) {
+                        sidebarSwipe(.trailing)
+                    }
+                    .simultaneousGesture(sidebarDragGesture)
+                    // Follows the finger or the trackpad while it's being pulled out or pushed away
+                    .offset(x: sidebarOffset)
+                }
+                .padding(sidebarInsets)
+                #if os(macOS)
+                // Measured from the window's edges, not from below the title bar, so the gap is
+                // the same above as below and to the right. (iPhone and iPad keep clear of the
+                // camera and the rounded corners.)
+                .ignoresSafeArea(.container, edges: [.top, .bottom, .trailing])
+                #endif
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .zIndex(3)
             }
         }
         // Text (or a text file) dragged in from another app becomes the big text
@@ -229,6 +315,7 @@ struct ContentView: View {
         // Kept for Show Last Text
         .onChange(of: text) { _, newText in
             if !newText.isEmpty { UserDefaults.standard.set(newText, forKey: AppRouter.lastTextKey) }
+            AppRouter.shared.currentText = newText
         }
         #if os(macOS)
         .frame(minWidth: 800, minHeight: 600)
@@ -271,6 +358,15 @@ struct ContentView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { windowHeight = $0 }
+        // A two-finger swipe to the left on the trackpad shows Saved Settings; to the right hides them
+        .onAppear {
+            swipeWatcher.start(window: { hostWindow }) { travel in
+                followSidebar(travel)
+            } onEnd: { travel, predicted in
+                settleSidebar(travel: travel, predicted: predicted)
+            }
+        }
+        .onDisappear { swipeWatcher.stop() }
         .sheet(isPresented: $isSettingsSheetShown) {
             SettingsSheet(windowHeight: windowHeight)
         }
@@ -340,6 +436,95 @@ struct ContentView: View {
             : banner.scene.flatMap { try? JSONDecoder().decode(TextScene.self, from: $0) }
     }
 
+    /// Shows the Saved Settings sidebar for `.leading` (a move to the left), hides it for `.trailing`.
+    private func sidebarSwipe(_ edge: HorizontalEdge?) {
+        guard let edge, !banner.isActive else { return }
+        let show = edge == .leading
+        guard show != isSavedSidebarShown else { return }
+        if show { isFocused = false } // Put the keyboard away, so the sidebar has room
+        isSidebarSettling = true
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+            isSavedSidebarShown = show
+        } completion: {
+            isSidebarSettling = false
+        }
+    }
+
+    /// A touch (or mouse) drag sideways, which the sidebar follows.
+    private var sidebarDragGesture: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                let move = value.translation
+                if isSidebarDragSideways == nil { isSidebarDragSideways = abs(move.width) > abs(move.height) }
+                if isSidebarDragSideways == true { followSidebar(move.width) }
+            }
+            .onEnded { value in
+                if isSidebarDragSideways == true {
+                    settleSidebar(travel: value.translation.width, predicted: value.predictedEndTranslation.width)
+                }
+                isSidebarDragSideways = nil
+            }
+    }
+
+    /// How far the sidebar moves between open and fully out of sight.
+    private var sidebarTravel: CGFloat {
+        SavedSettingsSidebar.width(forScreen: AppRouter.shared.displaySize) + sidebarInsets.trailing + 30 // its shadow
+    }
+
+    /// How far right of its open place the sidebar sits.
+    private var sidebarOffset: CGFloat {
+        let travel = sidebarTravel
+        guard let drag = sidebarDrag else { return isSavedSidebarShown ? 0 : travel }
+        let offset = isSavedSidebarShown ? drag : travel + drag
+        // Past fully open it only gives a little, like a rubber band
+        return offset < 0 ? offset / 6 : min(offset, travel)
+    }
+
+    /// Moves the sidebar with the finger or trackpad.
+    private func followSidebar(_ travel: CGFloat) {
+        guard !banner.isActive else { return }
+        if sidebarDrag == nil, !isSavedSidebarShown {
+            // Only a move to the left pulls it out
+            guard travel < 0 else { return }
+            isFocused = false // Put the keyboard away, so the sidebar has room
+        }
+        sidebarDrag = travel
+    }
+
+    /// Let go: open if it was pulled more than halfway (or flicked that way), shut otherwise.
+    private func settleSidebar(travel: CGFloat, predicted: CGFloat) {
+        guard sidebarDrag != nil else { return }
+        let distance = sidebarTravel
+        let opens = isSavedSidebarShown ? predicted < distance / 2 : -predicted > distance / 2
+        let spring = Animation.spring(response: 0.38, dampingFraction: 0.86)
+        if opens {
+            isSidebarSettling = true
+            withAnimation(spring) {
+                isSavedSidebarShown = true
+                sidebarDrag = nil
+            } completion: {
+                isSidebarSettling = false
+            }
+        } else {
+            withAnimation(spring) {
+                sidebarDrag = isSavedSidebarShown ? distance : -0.0
+            } completion: {
+                // Out of sight now, so it can go without a transition
+                guard sidebarDrag != nil, (sidebarOffset - distance).magnitude < 1 else { return }
+                isSavedSidebarShown = false
+                sidebarDrag = nil
+            }
+        }
+    }
+
+    /// The space left above, below and to the right of the sidebar: the same on all three sides,
+    /// 1% of the screen's shorter side (at least 8 points).
+    private var sidebarInsets: EdgeInsets {
+        let size = AppRouter.shared.displaySize
+        let gap = max(min(size.width, size.height) * 0.01, 8)
+        return EdgeInsets(top: gap, leading: 0, bottom: gap, trailing: gap)
+    }
+
     /// Carries out an action from a shortcut, control, widget or link.
     private func perform(_ action: AppRouter.Action?) {
         guard let action else { return }
@@ -359,6 +544,8 @@ struct ContentView: View {
                 text = last
                 isInputVisible = last.isEmpty
                 isFocused = last.isEmpty
+            case .replaceText(let replacement):
+                text = replacement
             }
         }
     }

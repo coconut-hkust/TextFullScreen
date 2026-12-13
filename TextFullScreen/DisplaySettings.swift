@@ -99,7 +99,7 @@ struct DisplaySettings: nonisolated DynamicProperty {
     /// The appearance buttons at the top of the pad.
     @AppStorage("appScheme") var appScheme: AppScheme = .auto
     /// On: Settings shows the notes that explain each feature, under its section. Not part of
-    /// the default settings or saved slots, so Load Defaults leaves it as it is.
+    /// the saved slots; Load Defaults turns it off again.
     @AppStorage("showsDescriptions") var showsDescriptions = false
 
     /// The color pad. Writing it also writes the gradient's colors. When the stored colors were
@@ -196,12 +196,18 @@ struct DisplaySettings: nonisolated DynamicProperty {
 
     /// The gradient wallpaper as it's drawn, or nil while its pad has no colors.
     var wallpaperGradient: TextGradient? {
-        let pad = wallpaperGradientPad
+        Self.wallpaperGradient(pad: wallpaperGradientPad, opacity: wallpaperGradientOpacity,
+                               texture: wallpaperGradientTexture, textureAmount: wallpaperGradientTextureAmount,
+                               direction: wallpaperGradientDirection)
+    }
+
+    static func wallpaperGradient(pad: ColorPadState, opacity: Double, texture: GradientTexture,
+                                  textureAmount: Double, direction: GradientDirection) -> TextGradient? {
         guard !pad.colors.isEmpty else { return nil }
         return TextGradient(
-            colors: pad.colors, style: .whole, anchor: .screen, direction: wallpaperGradientDirection,
-            repeats: false, shadesBetween: 0, opacity: wallpaperGradientOpacity,
-            texture: wallpaperGradientTexture, textureAmount: wallpaperGradientTextureAmount,
+            colors: pad.colors, style: .whole, anchor: .screen, direction: direction,
+            repeats: false, shadesBetween: 0, opacity: opacity,
+            texture: texture, textureAmount: textureAmount,
             usesCustomColors: !pad.customColors.isEmpty
         )
     }
@@ -292,8 +298,10 @@ struct DisplaySettings: nonisolated DynamicProperty {
         return try? JSONDecoder().decode(SavedSettings.self, from: Data(json.utf8))
     }
 
-    /// Saves the current settings into a slot, replacing what was there.
-    func save(toSlot slot: Int) {
+    /// Saves the current settings into a slot, replacing what was there, and with `includingText`
+    /// the text showing now. The wallpaper is kept by its id, so moving photos about doesn't matter.
+    func save(toSlot slot: Int, includingText: Bool) {
+        let text = AppRouter.shared.currentText.trimmingCharacters(in: .whitespacesAndNewlines)
         let current = SavedSettings(
             font: font.rawValue, weight: weight.rawValue, color: color.rawValue,
             fillPercent: fillPercent, scrollEnabled: scrollEnabled, motion: motion.rawValue,
@@ -308,15 +316,26 @@ struct DisplaySettings: nonisolated DynamicProperty {
             gradientColors: gradientColorsRaw,
             gradientPad: gradientPadRaw, gradientOpacity: gradientOpacity, gradientTexture: gradientTexture.rawValue,
             gradientTextureAmount: gradientTextureAmount, appScheme: appScheme.rawValue,
-            sharpEmoji: sharpEmoji, effects: effects
+            sharpEmoji: sharpEmoji, effects: effects,
+            text: includingText && !text.isEmpty ? text : nil,
+            wallpaperEnabled: wallpaperEnabled, wallpaperID: wallpaperID,
+            wallpaperColor: wallpaperColor.rawValue, wallpaperGradientPad: wallpaperGradientPadRaw,
+            wallpaperGradientOpacity: wallpaperGradientOpacity,
+            wallpaperGradientTexture: wallpaperGradientTexture.rawValue,
+            wallpaperGradientTextureAmount: wallpaperGradientTextureAmount,
+            wallpaperGradientDirection: wallpaperGradientDirection.rawValue,
+            // A photo's crop can be changed later, so the slot keeps its own copy
+            wallpaperCrop: wallpapers.first { $0.id.uuidString == wallpaperID }?.crop
         )
         guard let data = try? JSONEncoder().encode(current) else { return }
         setSlotJSON(String(decoding: data, as: UTF8.self), slot)
     }
 
-    /// Makes the settings in a slot the current ones. Anything the slot can't restore is left as it is.
+    /// Makes the settings in a slot the current ones, and puts its text in the text box if it kept
+    /// one. Anything the slot can't restore is left as it is.
     func load(fromSlot slot: Int) {
         guard let saved = saved(inSlot: slot) else { return }
+        if let text = saved.text, !text.isEmpty { AppRouter.shared.pending = .replaceText(text) }
         if let value = TextFont(rawValue: saved.font) { font = value }
         if let value = TextWeight(rawValue: saved.weight) { weight = value }
         if let value = TextColor(rawValue: saved.color) { color = value }
@@ -350,6 +369,91 @@ struct DisplaySettings: nonisolated DynamicProperty {
         sharpEmoji = saved.sharpEmoji ?? true
         // Slots saved before effects existed have none
         setEffects(saved.effects ?? .none)
+        loadWallpaper(from: saved, slot: slot)
+    }
+
+    /// The wallpaper part of loading a slot, exactly as it was saved. Slots saved before the
+    /// wallpaper was kept had none, so they load with it off. If the slot's photo or saved color
+    /// has been removed since, the wallpaper is turned off and a notice says why.
+    private func loadWallpaper(from saved: SavedSettings, slot: Int) {
+        guard let enabled = saved.wallpaperEnabled else {
+            wallpaperEnabled = false
+            return
+        }
+        if let value = saved.wallpaperColor.flatMap(TextColor.init(rawValue:)) { wallpaperColor = value }
+        if let value = saved.wallpaperGradientPad { wallpaperGradientPadRaw = value }
+        if let value = saved.wallpaperGradientOpacity { wallpaperGradientOpacity = value }
+        if let value = saved.wallpaperGradientTexture.flatMap(GradientTexture.init(rawValue:)) { wallpaperGradientTexture = value }
+        if let value = saved.wallpaperGradientTextureAmount { wallpaperGradientTextureAmount = value }
+        if let value = saved.wallpaperGradientDirection.flatMap(GradientDirection.init(rawValue:)) { wallpaperGradientDirection = value }
+        if case .missing = wallpaper(of: saved) {
+            wallpaperEnabled = false
+            wallpaperID = ""
+            AppRouter.shared.notice = "Slot \(slot)'s wallpaper was removed, so the wallpaper is off."
+            return
+        }
+        let id = saved.wallpaperID ?? ""
+        // The photo's crop as it was when the slot was saved
+        if let crop = saved.wallpaperCrop, let index = wallpapers.firstIndex(where: { $0.id.uuidString == id }),
+           wallpapers[index].crop != crop {
+            var list = wallpapers
+            list[index].crop = crop
+            wallpapers = list
+        }
+        wallpaperID = id
+        wallpaperEnabled = enabled
+    }
+
+    /// What a slot shows behind the text.
+    enum SlotWallpaper {
+        /// No wallpaper: the plain page.
+        case none
+        case background(WallpaperBackground)
+        /// The slot's photo or saved color or gradient has been removed since.
+        case missing
+    }
+
+    func wallpaper(of saved: SavedSettings) -> SlotWallpaper {
+        // Slots saved before the wallpaper was kept had none
+        guard let enabled = saved.wallpaperEnabled else { return .none }
+        let id = saved.wallpaperID ?? ""
+        // A missing photo counts even while the wallpaper is off, as turning it on would find nothing
+        let isPhotoOrFill = UUID(uuidString: id) != nil
+        if isPhotoOrFill, !wallpapers.contains(where: { $0.id.uuidString == id }),
+           !wallpaperFills.contains(where: { $0.id.uuidString == id }) {
+            return .missing
+        }
+        guard enabled else { return .none }
+        switch id {
+        case WallpaperBackground.colorID:
+            return .background(.color(saved.wallpaperColor.flatMap(TextColor.init(rawValue:)) ?? .white))
+        case WallpaperBackground.gradientID:
+            let gradient = Self.wallpaperGradient(
+                pad: saved.wallpaperGradientPad.flatMap(ColorPadState.decode) ?? .standard,
+                opacity: saved.wallpaperGradientOpacity ?? GradientOpacity.standard,
+                texture: saved.wallpaperGradientTexture.flatMap(GradientTexture.init(rawValue:)) ?? .none,
+                textureAmount: saved.wallpaperGradientTextureAmount ?? 0,
+                direction: saved.wallpaperGradientDirection.flatMap(GradientDirection.init(rawValue:)) ?? .blend
+            )
+            return gradient.map { .background(.gradient($0)) } ?? .none
+        case WallpaperBackground.cameraID:
+            return .background(.camera)
+        default:
+            if let fill = wallpaperFills.first(where: { $0.id.uuidString == id }) {
+                return fill.background.map(SlotWallpaper.background) ?? .none
+            }
+            if var photo = wallpapers.first(where: { $0.id.uuidString == id }) {
+                // Framed as it was saved, even if the photo has been cropped differently since
+                if let crop = saved.wallpaperCrop { photo.crop = crop }
+                return .background(.photo(photo))
+            }
+            return .none
+        }
+    }
+
+    /// The slots whose wallpaper is the photo or saved color or gradient with this id.
+    func slots(usingWallpaper id: UUID) -> [Int] {
+        (1...Self.slotCount).filter { saved(inSlot: $0)?.wallpaperID == id.uuidString }
     }
 
     private func setEffects(_ value: TextEffects) {
@@ -361,8 +465,10 @@ struct DisplaySettings: nonisolated DynamicProperty {
         effectSpeed = min(max(value.speed, TextEffects.speedRange.lowerBound), TextEffects.speedRange.upperBound)
     }
 
-    /// Puts every setting back to how the app first starts, and removes all saved colors.
-    /// The saved-settings slots themselves are kept. Values match the declarations above.
+    /// Puts every setting back to how the app first starts, and removes all saved colors. The
+    /// wallpaper is switched off and its color, gradient and camera go back to how they start.
+    /// What the person made is kept: the saved-settings slots, the added photos and the saved
+    /// wallpaper colors and gradients. Values match the declarations above.
     func loadDefaults() {
         font = .standard
         weight = .black
@@ -392,7 +498,27 @@ struct DisplaySettings: nonisolated DynamicProperty {
         appScheme = .auto
         sharpEmoji = true
         dropConvertsMarkdown = true
+        showsDescriptions = false
         setEffects(.none)
+
+        // Wallpaper: off, with nothing chosen, and the Color and Gradient tiles as they start
+        wallpaperEnabled = false
+        wallpaperID = ""
+        wallpaperColor = .white
+        wallpaperGradientPadRaw = ""
+        wallpaperGradientOpacity = GradientOpacity.standard
+        wallpaperGradientTexture = .none
+        wallpaperGradientTextureAmount = 0
+        wallpaperGradientDirection = .blend
+        #if os(iOS) || os(macOS)
+        MirrorCamera.shared.position = .front
+        MirrorCamera.shared.zoom = 1
+        #endif
+
+        // Choices kept by single pages: the GIF size and the color pad's tab and slider kind
+        for key in ["gifSize", "colorPadTab", "colorPadSliderMode"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
 
     func clear(slot: Int) {
@@ -459,6 +585,21 @@ nonisolated struct SavedSettings: Codable, Sendable {
     var sharpEmoji: Bool?
     /// Nil in slots saved before effects existed.
     var effects: TextEffects?
+    /// The text showing when the slot was saved. Nil in slots saved before text was kept, or
+    /// with nothing typed.
+    var text: String? = nil
+    // The wallpaper, as in `DisplaySettings`; all nil in slots saved before it was kept.
+    // A photo or saved color is kept by its id.
+    var wallpaperEnabled: Bool? = nil
+    var wallpaperID: String? = nil
+    var wallpaperColor: String? = nil
+    var wallpaperGradientPad: String? = nil
+    var wallpaperGradientOpacity: Double? = nil
+    var wallpaperGradientTexture: String? = nil
+    var wallpaperGradientTextureAmount: Double? = nil
+    var wallpaperGradientDirection: String? = nil
+    /// The photo's crop and zoom when the slot was saved.
+    var wallpaperCrop: WallpaperCrop? = nil
 
     /// How many saved colors the slot holds, if it holds them.
     var savedColorCount: Int? {
@@ -472,7 +613,7 @@ nonisolated struct SavedSettings: Codable, Sendable {
         let layout = scrollEnabled
             ? (ScrollMotion(rawValue: motion)?.displayName ?? "Moving")
             : "\(fillPercent)%"
-        let colors = savedColorCount.map { $0 == 1 ? "1 color" : "\($0) colors" } ?? ""
+        let colors = savedColorCount.map { $0 == 0 ? "" : $0 == 1 ? "1 color" : "\($0) colors" } ?? ""
         let gradient = gradientEnabled == true
             ? (GradientStyle(rawValue: gradientStyle ?? "")?.displayName ?? "Gradient") + " gradient"
             : ""

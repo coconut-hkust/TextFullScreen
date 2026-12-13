@@ -17,6 +17,9 @@ final class AppRouter {
         case show(String)
         /// Show the text that was shown last, full screen.
         case lastText
+        /// Put this text in the text box, leaving the text box shown or hidden as it is
+        /// (loading a saved slot that kept its text).
+        case replaceText(String)
     }
 
     var pending: Action?
@@ -24,6 +27,10 @@ final class AppRouter {
     /// What the main window shows now, and its size in points, for Export as GIF in Settings.
     var currentScene: TextScene?
     var displaySize: CGSize = .zero
+    /// The text in the main window's text box, kept with the settings when a slot is saved.
+    var currentText = ""
+    /// A short message the main window shows for a few seconds, e.g. that a slot's wallpaper is gone.
+    var notice: String?
 
     /// The UserDefaults key the last shown text is kept under, for `lastText`.
     nonisolated static let lastTextKey = "lastText"

@@ -542,6 +542,8 @@ struct SavedSettingsView: View {
 struct SavedSettingsSection: View {
     private var settings = DisplaySettings()
     @State private var isConfirmingDefaults = false
+    /// The slot waiting for an answer to "save the text too?".
+    @State private var slotToSave: Int?
 
     var body: some View {
         Section {
@@ -566,7 +568,7 @@ struct SavedSettingsSection: View {
                     .confirmationDialog("Load the default settings?", isPresented: $isConfirmingDefaults) {
                         Button("Load Defaults", role: .destructive) { settings.loadDefaults() }
                     } message: {
-                        Text("The font, color, gradient, size, moving, effect and animation settings go back to how the app first starts, and all saved colors are removed. Your saved slots and the wallpaper are kept.")
+                        Text("Every setting goes back to how the app first starts: the font, color, gradient, size, moving, effects, animations and appearance, and the wallpaper is turned off. All saved colors are removed. Your saved slots, added photos and saved wallpaper colors are kept.")
                     }
             }
             .buttonStyle(.bordered)
@@ -582,7 +584,15 @@ struct SavedSettingsSection: View {
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Slot \(slot)")
+                        HStack(spacing: 4) {
+                            Text("Slot \(slot)")
+                            if let saved, settings.wallpaper(of: saved).isMissing {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(.orange)
+                                    .help("This slot's wallpaper was removed. Loading it turns the wallpaper off.")
+                                    .accessibilityLabel("Wallpaper removed")
+                            }
+                        }
                         Text(saved?.summary ?? "Empty")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -593,7 +603,7 @@ struct SavedSettingsSection: View {
 
                     Button("Load") { settings.load(fromSlot: slot) }
                         .disabled(saved == nil)
-                    Button("Save") { settings.save(toSlot: slot) }
+                    Button("Save") { slotToSave = SaveSlotPrompt.request(slot, settings: settings) }
                     Button(role: .destructive) {
                         settings.clear(slot: slot)
                     } label: {
@@ -607,8 +617,9 @@ struct SavedSettingsSection: View {
                 .controlSize(.small)
             }
         } footer: {
-            descriptionText("Save keeps a copy of the current font, color, saved colors, gradient, size, moving, effect and animation settings. Load brings them back. The wallpaper is kept apart and doesn't change.")
+            descriptionText("Save keeps a copy of the current font, color, saved colors, gradient, size, moving, effect and animation settings, together with the wallpaper, and asks whether to keep the text too. Load brings the settings back, and the text if the slot kept it. A slot saved before wallpapers were kept loads with the wallpaper off.")
         }
+        .saveSlotPrompt($slotToSave)
     }
 
     /// A section's explanation, shown only while Show descriptions is on.
@@ -662,7 +673,9 @@ struct SettingsButton<Label: View>: View {
     var openInWindow: (() -> Void)? = nil
     @ViewBuilder var label: () -> Label
 
-    #if !os(macOS)
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #else
     @State private var isPresented = false
     #endif
 
@@ -671,7 +684,16 @@ struct SettingsButton<Label: View>: View {
         if let openInWindow {
             Button(action: openInWindow, label: label)
         } else {
-            SettingsLink(label: label)
+            // One click opens the Settings window, the next closes it
+            Button {
+                if let window = Self.settingsWindow, window.isVisible {
+                    window.close()
+                } else {
+                    openSettings()
+                }
+            } label: {
+                label()
+            }
         }
         #else
         Button(action: { isPresented = true }, label: label)
@@ -684,6 +706,13 @@ struct SettingsButton<Label: View>: View {
 }
 
 #if os(macOS)
+extension SettingsButton {
+    /// The app's Settings window, once it has been opened.
+    static var settingsWindow: NSWindow? {
+        NSApp.windows.first { $0.identifier?.rawValue.contains("Settings") == true }
+    }
+}
+
 /// The settings shown as a sheet on the main window, used while it's full screen. In full screen the
 /// separate Settings window would open on another Space, away from the text.
 struct SettingsSheet: View {

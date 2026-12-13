@@ -13,6 +13,10 @@ struct AdvancedSettingsView: View {
     @State private var gifTask: Task<Void, Never>?
     @State private var gifResult: GIFMaker.Result?
     @State private var isGIFFailed = false
+    /// Join Devices: the row being dragged, where the drag started, and each row's middle on screen.
+    @State private var draggedDeviceID: BannerDevice.ID?
+    @State private var dragStartMidY: CGFloat = 0
+    @State private var deviceRowMidY: [BannerDevice.ID: CGFloat] = [:]
     private var banner = BannerSession.shared
     @Environment(\.colorScheme) private var colorScheme
 
@@ -312,14 +316,36 @@ struct AdvancedSettingsView: View {
 
     // MARK: Join devices
 
-    /// Host: moves the device at `index` one place left (-1) or right (+1) along the banner.
+    /// Host: moves the device at `index` one place up (-1) or down (+1) the list.
     private func moveDevice(at index: Int, by step: Int) {
         let target = index + step
         guard banner.devices.indices.contains(index), banner.devices.indices.contains(target) else { return }
-        withAnimation {
-            // onMove's offset counts the row's own place, so one to the right is index + 2
+        withAnimation(.snappy(duration: 0.2)) {
+            // onMove's offset counts the row's own place, so one down is index + 2
             banner.moveDevice(fromOffsets: IndexSet(integer: index), toOffset: step > 0 ? index + 2 : target)
         }
+    }
+
+    /// Drag a row up or down by its handle: it swaps places as the pointer passes the middle
+    /// of the row above or below, so the list is always in the order it will be dropped in.
+    private func deviceDrag(_ device: BannerDevice) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { value in
+                if draggedDeviceID != device.id {
+                    draggedDeviceID = device.id
+                    dragStartMidY = deviceRowMidY[device.id] ?? value.startLocation.y
+                }
+                guard let index = banner.devices.firstIndex(where: { $0.id == device.id }) else { return }
+                let pointer = dragStartMidY + value.translation.height
+                if index + 1 < banner.devices.count,
+                   let below = deviceRowMidY[banner.devices[index + 1].id], pointer > below {
+                    moveDevice(at: index, by: 1)
+                } else if index > 0,
+                          let above = deviceRowMidY[banner.devices[index - 1].id], pointer < above {
+                    moveDevice(at: index, by: -1)
+                }
+            }
+            .onEnded { _ in draggedDeviceID = nil }
     }
 
     private var joinDevicesSection: some View {
@@ -356,25 +382,31 @@ struct AdvancedSettingsView: View {
                             Text("\(index + 1)").font(.headline.monospacedDigit())
                         }
                         Spacer()
-                        // The row runs from left (1) to right: move a device one screen along
+                        // The list runs top (1, leftmost screen) to bottom: drag a row to reorder
                         if banner.devices.count > 1 {
-                            Button { moveDevice(at: index, by: -1) } label: {
-                                Image(systemName: "arrow.left.circle.fill").font(.title3)
-                            }
-                            .disabled(index == 0)
-                            .help("Move \(device.name) one place to the left")
-                            .accessibilityLabel("Move \(device.name) Left")
-                            Button { moveDevice(at: index, by: 1) } label: {
-                                Image(systemName: "arrow.right.circle.fill").font(.title3)
-                            }
-                            .disabled(index == banner.devices.count - 1)
-                            .help("Move \(device.name) one place to the right")
-                            .accessibilityLabel("Move \(device.name) Right")
+                            Image(systemName: "line.3.horizontal")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(draggedDeviceID == device.id ? Color.accentColor : .secondary)
+                                .frame(width: 44, height: 30)
+                                .contentShape(.rect)
+                                #if os(macOS)
+                                .pointerStyle(draggedDeviceID == device.id ? .grabActive : .grabIdle)
+                                #endif
+                                .help("Drag to move \(device.name) up or down")
+                                .gesture(deviceDrag(device))
+                                .accessibilityHidden(true)
                         }
                     }
-                    .buttonStyle(.borderless)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: {
+                        deviceRowMidY[device.id] = $0
+                    }
+                    .scaleEffect(draggedDeviceID == device.id ? 1.03 : 1)
+                    .opacity(draggedDeviceID == nil || draggedDeviceID == device.id ? 1 : 0.6)
+                    .animation(.snappy(duration: 0.2), value: draggedDeviceID)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAction(named: "Move Up") { moveDevice(at: index, by: -1) }
+                    .accessibilityAction(named: "Move Down") { moveDevice(at: index, by: 1) }
                 }
-                .onMove { banner.moveDevice(fromOffsets: $0, toOffset: $1) }
                 if banner.devices.count < 2 {
                     HStack {
                         ProgressView().controlSize(.small)
@@ -413,11 +445,7 @@ struct AdvancedSettingsView: View {
     private var joinFooter: String {
         switch banner.role {
         case .hosting:
-            #if os(macOS)
-            let reorder = "Put the devices in the order they stand in, left to right, with the arrows or by dragging them."
-            #else
-            let reorder = "Put the devices in the order they stand in, left to right, with the arrows, or touch and hold one and drag it."
-            #endif
+            let reorder = "Put the devices in the order they stand in, from left (top of the list) to right: drag a device up or down by its handle."
             return "Put the screens side by side in a row. \(reorder) Show Numbers puts each one's place on its screen. Your text, look and movement run across all of them, with letters the same real size on each. Add a gap to let letters pass behind the bezels."
         default:
             return "Line up several iPhones, iPads and Macs to show one long banner. Start a banner on one, then choose Join a Banner on the others. They find each other nearby, without the internet."

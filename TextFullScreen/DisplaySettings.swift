@@ -100,7 +100,7 @@ struct DisplaySettings: nonisolated DynamicProperty {
     @AppStorage("appScheme") var appScheme: AppScheme = .auto
     /// On: Settings shows the notes that explain each feature, under its section. Not part of
     /// the default settings or saved slots, so Load Defaults leaves it as it is.
-    @AppStorage("showsDescriptions") var showsDescriptions = true
+    @AppStorage("showsDescriptions") var showsDescriptions = false
 
     /// The color pad. Writing it also writes the gradient's colors. When the stored colors were
     /// changed another way (an older version, a saved slot), the pad is rebuilt from them.

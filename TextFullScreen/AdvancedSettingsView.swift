@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// The Advanced page of the settings: the wallpaper (photos, colors, gradients and the Mirror
 /// camera), dropped text, text effects and animations, GIF export, shortcuts and joining devices.
-/// A tab of the Settings window on the Mac; a page opened from the Advanced row on iPhone and iPad.
+/// A tab of the Settings window on the Mac and of the settings sheet on iPhone and iPad.
 struct AdvancedSettingsView: View {
     private var settings = DisplaySettings()
     @State private var showsAllWallpapers = false
@@ -14,7 +14,6 @@ struct AdvancedSettingsView: View {
     @State private var gifResult: GIFMaker.Result?
     @State private var isGIFFailed = false
     private var banner = BannerSession.shared
-    @Environment(\.closeSettings) private var closeSettings
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -35,15 +34,6 @@ struct AdvancedSettingsView: View {
         }
         .formStyle(.grouped)
         .appAppearance(settings.appScheme)
-        #if !os(macOS)
-        .toolbar {
-            if let closeSettings {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { closeSettings() }
-                }
-            }
-        }
-        #endif
     }
 
     /// A section's explanation, shown only while Show descriptions is on.

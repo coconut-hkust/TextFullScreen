@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// The app's settings, on two pages: General (font, colors, size, moving, saved settings) and
-/// Advanced (wallpaper, dropped text and the extra features). On macOS this fills the Settings
-/// window (⌘,), with a tab for each page. On iPhone and iPad, `SettingsButton` shows it in a sheet,
-/// where an Advanced row opens the second page.
+/// The app's settings, on three pages: General (font, colors, size, moving, about), Advanced
+/// (wallpaper, dropped text and the extra features) and Saved Settings (the defaults and three
+/// slots). On macOS this fills the Settings window (⌘,), with a tab for each page. On iPhone and
+/// iPad, `SettingsButton` shows it in a sheet, with the system tab bar for the three pages.
 struct SettingsView: View {
-    #if os(macOS)
     @AppStorage("settingsTab") private var tab = SettingsTab.general
+    #if !os(macOS)
+    @Environment(\.dismiss) private var dismiss
     #endif
 
     var body: some View {
@@ -15,42 +16,79 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape", value: SettingsTab.general) {
                 GeneralSettingsView()
             }
-            Tab("Advanced", systemImage: "wand.and.sparkles", value: SettingsTab.advanced) {
+            Tab("Advanced", systemImage: "ellipsis.circle", value: SettingsTab.advanced) {
                 AdvancedSettingsView()
+            }
+            Tab("Saved Settings", systemImage: "tray.full", value: SettingsTab.saved) {
+                SavedSettingsView()
             }
         }
         // A set height, with the settings scrolling inside it. The window can be dragged taller or shorter.
         .frame(width: 460)
         .frame(minHeight: 360, idealHeight: 620, maxHeight: .infinity)
         #else
-        GeneralSettingsView()
+        // Apple's tab bar, in Liquid Glass, with a tab for each page. Each page has its own
+        // navigation bar for its title and the Done button.
+        TabView(selection: $tab) {
+            ForEach(SettingsTab.allCases, id: \.self) { page in
+                Tab(page.label, systemImage: page.symbol, value: page) {
+                    NavigationStack {
+                        page.view
+                            .navigationTitle(page.title)
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Done") { dismiss() }
+                                }
+                            }
+                    }
+                }
+            }
+        }
         #endif
     }
 }
 
-/// The two pages of the settings.
-enum SettingsTab: String {
-    case general, advanced
+/// The three pages of the settings.
+enum SettingsTab: String, CaseIterable {
+    case general, advanced, saved
+
+    var title: String {
+        switch self {
+        case .general: "Settings"
+        case .advanced: "Advanced"
+        case .saved: "Saved Settings"
+        }
+    }
+
+    /// The tab's name.
+    var label: String {
+        self == .general ? "General" : title
+    }
+
+    @MainActor @ViewBuilder
+    var view: some View {
+        switch self {
+        case .general: GeneralSettingsView()
+        case .advanced: AdvancedSettingsView()
+        case .saved: SavedSettingsView()
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .advanced: "ellipsis.circle"
+        case .saved: "tray.full"
+        }
+    }
 }
 
-extension EnvironmentValues {
-    /// Closes the settings sheet on iPhone and iPad, for the Done button on pages pushed inside it.
-    @Entry var closeSettings: CloseSettingsAction? = nil
-}
 
-/// Closes the settings sheet. Always counts as equal, so passing a new one down doesn't redraw the pages.
-struct CloseSettingsAction: Equatable {
-    let close: () -> Void
-    func callAsFunction() { close() }
-    static func == (lhs: Self, rhs: Self) -> Bool { true }
-}
-
-/// The first page of the settings: the typeface, colors, size, moving, saved settings and the rest.
+/// The first page of the settings: the typeface, colors, size, moving, and About.
 struct GeneralSettingsView: View {
     private var settings = DisplaySettings()
     @State private var isColorPadShown = false
     @State private var isGradientPadShown = false
-    @State private var isConfirmingDefaults = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -118,35 +156,11 @@ struct GeneralSettingsView: View {
 
             scrollingSection
 
-            savedSection
-
-            othersSection
-
-            #if !os(macOS)
-            advancedLink
-            #endif
-
             aboutSection
         }
         .formStyle(.grouped)
         .appAppearance(settings.appScheme)
     }
-
-    #if !os(macOS)
-    /// Opens the Advanced page. (On the Mac it's a tab of the Settings window instead.)
-    private var advancedLink: some View {
-        Section {
-            NavigationLink {
-                AdvancedSettingsView()
-                    .navigationTitle("Advanced")
-            } label: {
-                Label("Advanced", systemImage: "wand.and.sparkles")
-            }
-        } footer: {
-            descriptionText("Wallpaper and Mirror, dropped text, text effects and animations, GIF export, shortcuts, and joining devices into one banner.")
-        }
-    }
-    #endif
 
     /// Automatic, Light or Dark, for the whole app. Also set with the buttons on the gradient pad.
     private var appearancePicker: some View {
@@ -452,8 +466,84 @@ struct GeneralSettingsView: View {
         #endif
     }
 
-    /// The app's defaults, then three slots that each keep a copy of every setting above.
-    private var savedSection: some View {
+    /// Emoji style, appearance, whether Settings explains each feature, then the app's version, where its code lives, its licence, who made it and where to send ideas.
+    private var aboutSection: some View {
+        Section {
+            Toggle("Sharp emoji", isOn: settings.$sharpEmoji)
+            appearancePicker
+            Toggle("Show descriptions", isOn: settings.$showsDescriptions)
+
+            LabeledContent("Version", value: appVersion)
+
+            aboutLink("Source Code on GitHub", systemImage: "chevron.left.forwardslash.chevron.right", url: supportURL)
+            aboutLink("Licence: PolyForm Noncommercial 1.0.0", systemImage: "doc.text", url: licenseURL)
+            aboutLink("Emoji: Twemoji, CC BY 4.0", systemImage: "face.smiling", url: emojiCreditsURL)
+            aboutLink("Developer: coconut-hkust", systemImage: "person.crop.circle", url: developerURL)
+            aboutLink("Send Feedback or Ideas", systemImage: "lightbulb", url: feedbackURL)
+        } header: {
+            Text("About")
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                descriptionText("Sharp emoji draws emoji in the Twemoji style, which stays sharp at any size. Off uses Apple's emoji, which blur when stretched to full screen.")
+                Text("Copyright 2026 coconut-hkust. Free for noncommercial use; commercial use needs permission from the author. Emoji graphics by Twemoji (Twitter), CC BY 4.0, drawn with Mozilla's Twemoji font. Feedback opens a short Google Form; no account needed.")
+            }
+        }
+    }
+
+    private func aboutLink(_ title: String, systemImage: String, url: URL) -> some View {
+        Link(destination: url) {
+            HStack {
+                Label(title, systemImage: systemImage)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(url.absoluteString)
+    }
+
+    /// For example "1.010 (10)", from the app's Info.plist.
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+
+    /// The speed slider moves on a doubling scale, so the middle of the track is normal speed,
+    /// the left end a quarter of it and the right end four times it.
+    private var speedOnDoublingScale: Binding<Double> {
+        Binding(
+            get: { log2(settings.scrollSpeed) },
+            set: { settings.scrollSpeed = pow(2, $0) }
+        )
+    }
+}
+
+/// The Saved Settings page: a tab of the Settings window on the Mac and of the settings sheet
+/// on iPhone and iPad.
+struct SavedSettingsView: View {
+    private var settings = DisplaySettings()
+
+    var body: some View {
+        Form {
+            SavedSettingsSection()
+        }
+        .formStyle(.grouped)
+        .appAppearance(settings.appScheme)
+    }
+}
+
+/// The app's defaults, then three slots that each keep a copy of the General and effect settings.
+struct SavedSettingsSection: View {
+    private var settings = DisplaySettings()
+    @State private var isConfirmingDefaults = false
+
+    var body: some View {
         Section {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.counterclockwise.circle")
@@ -516,74 +606,17 @@ struct GeneralSettingsView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
-        } header: {
-            Text("Saved Settings")
         } footer: {
             descriptionText("Save keeps a copy of the current font, color, saved colors, gradient, size, moving, effect and animation settings. Load brings them back. The wallpaper is kept apart and doesn't change.")
         }
     }
 
-    /// Emoji style, appearance and whether Settings explains each feature.
-    private var othersSection: some View {
-        Section {
-            Toggle("Sharp emoji", isOn: settings.$sharpEmoji)
-            appearancePicker
-            Toggle("Show descriptions", isOn: settings.$showsDescriptions)
-        } header: {
-            Text("Others")
-        } footer: {
-            descriptionText("Sharp emoji draws emoji in the Twemoji style, which stays sharp at any size. Off uses Apple's emoji, which blur when stretched to full screen.")
+    /// A section's explanation, shown only while Show descriptions is on.
+    @ViewBuilder
+    private func descriptionText(_ text: String) -> some View {
+        if settings.showsDescriptions {
+            Text(text)
         }
-    }
-
-    /// The app's version, where its code lives, its licence, who made it and where to send ideas.
-    private var aboutSection: some View {
-        Section {
-            LabeledContent("Version", value: appVersion)
-
-            aboutLink("Source Code on GitHub", systemImage: "chevron.left.forwardslash.chevron.right", url: supportURL)
-            aboutLink("Licence: PolyForm Noncommercial 1.0.0", systemImage: "doc.text", url: licenseURL)
-            aboutLink("Emoji: Twemoji, CC BY 4.0", systemImage: "face.smiling", url: emojiCreditsURL)
-            aboutLink("Developer: coconut-hkust", systemImage: "person.crop.circle", url: developerURL)
-            aboutLink("Send Feedback or Ideas", systemImage: "lightbulb", url: feedbackURL)
-        } header: {
-            Text("About")
-        } footer: {
-            Text("Copyright 2026 coconut-hkust. Free for noncommercial use; commercial use needs permission from the author. Emoji graphics by Twemoji (Twitter), CC BY 4.0, drawn with Mozilla's Twemoji font. Feedback opens a short Google Form; no account needed.")
-        }
-    }
-
-    private func aboutLink(_ title: String, systemImage: String, url: URL) -> some View {
-        Link(destination: url) {
-            HStack {
-                Label(title, systemImage: systemImage)
-                Spacer()
-                Image(systemName: "arrow.up.right")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(url.absoluteString)
-    }
-
-    /// For example "1.010 (10)", from the app's Info.plist.
-    private var appVersion: String {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "\(version) (\(build))"
-    }
-
-    /// The speed slider moves on a doubling scale, so the middle of the track is normal speed,
-    /// the left end a quarter of it and the right end four times it.
-    private var speedOnDoublingScale: Binding<Double> {
-        Binding(
-            get: { log2(settings.scrollSpeed) },
-            set: { settings.scrollSpeed = pow(2, $0) }
-        )
     }
 }
 
@@ -644,17 +677,7 @@ struct SettingsButton<Label: View>: View {
         Button(action: { isPresented = true }, label: label)
             .keyboardShortcut(",", modifiers: .command) // ⌘, on an iPad keyboard, as on the Mac
             .sheet(isPresented: $isPresented) {
-                NavigationStack {
-                    SettingsView()
-                        .navigationTitle("Settings")
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isPresented = false }
-                            }
-                        }
-                }
-                // On the stack, so pages pushed inside it get it too
-                .environment(\.closeSettings, CloseSettingsAction { isPresented = false })
+                SettingsView()
             }
         #endif
     }

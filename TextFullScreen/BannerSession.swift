@@ -1,7 +1,9 @@
+import CryptoKit
 import Foundation
 import CoreGraphics
 import MultipeerConnectivity
 import Observation
+import Synchronization
 
 // MARK: - Devices and Layout
 
@@ -206,6 +208,17 @@ final class BannerSession: NSObject {
     /// Host: members whose invitation was accepted but who haven't finished connecting.
     @ObservationIgnored private var pendingMembers: [MCPeerID: BannerDevice] = [:]
 
+    // MARK: Encryption (see BannerCrypto)
+
+    /// This device's key pair, new each time it starts hosting or looking for banners.
+    @ObservationIgnored private var keyPair = BannerCrypto.KeyPair()
+    private var publicKey: Data { keyPair.publicKey.rawRepresentation }
+    /// Browsing: each nearby host's public key, from its advert.
+    @ObservationIgnored private var hostKeys: [String: Data] = [:]
+    /// The secret key shared with each peer. Locked rather than on the main actor, as messages are
+    /// opened (and clock pings answered) on MultipeerConnectivity's own queue.
+    nonisolated private let peerKeys = Mutex<[MCPeerID: SymmetricKey]>([:])
+
     /// Debug: join the first host found, for `-bannerAutoJoin`.
     @ObservationIgnored private var joinsFirstHost = false
 
@@ -255,11 +268,13 @@ final class BannerSession: NSObject {
         lastError = nil
         role = .hosting
         devices = [localDevice]
+        keyPair = BannerCrypto.KeyPair()
         session = makeSession()
 
         let advertiser = MCNearbyServiceAdvertiser(
             peer: peerID,
-            discoveryInfo: ["id": localDevice.id, "name": Self.truncated(localDevice.name, toBytes: 100)],
+            discoveryInfo: ["id": localDevice.id, "name": Self.truncated(localDevice.name, toBytes: 100),
+                            "key": publicKey.base64EncodedString()],
             serviceType: Self.serviceType)
         advertiser.delegate = self
         advertiser.startAdvertisingPeer()
@@ -271,6 +286,7 @@ final class BannerSession: NSObject {
         tearDown()
         lastError = nil
         role = .browsing
+        keyPair = BannerCrypto.KeyPair()
         session = makeSession()
 
         let browser = MCNearbyServiceBrowser(peer: peerID, serviceType: Self.serviceType)
@@ -283,6 +299,15 @@ final class BannerSession: NSObject {
     /// if that fails, it stays `.browsing` and `lastError` says so.
     func join(_ host: NearbyHost) {
         guard role == .browsing, let peer = hostPeers[host.id], let session else { return }
+        // The request to join is this device's public key, then its details sealed with the key
+        // it now shares with the host, so the host can read them before letting it in
+        guard let hostKey = hostKeys[host.id],
+              let key = BannerCrypto.sharedKey(mine: keyPair, theirs: hostKey, hostKey: hostKey, memberKey: publicKey),
+              let details = BannerDevice.encoded(localDevice),
+              let sealed = BannerCrypto.seal(details, with: key) else {
+            lastError = "Couldn't join \(host.name). Update TextFullScreen on every device to the same version."
+            return
+        }
         if let hostPeer, hostPeer != peer {
             // Changed mind while still connecting to another host
             session.cancelConnectPeer(hostPeer)
@@ -291,7 +316,8 @@ final class BannerSession: NSObject {
         hostPeer = peer
         hostName = host.name
         hostSaidGoodbye = false
-        browser?.invitePeer(peer, to: session, withContext: BannerDevice.encoded(localDevice), timeout: 20)
+        peerKeys.withLock { $0[peer] = key }
+        browser?.invitePeer(peer, to: session, withContext: publicKey + sealed, timeout: 20)
     }
 
     /// The host ends the banner for everyone; a member leaves it. Either way this device goes back
@@ -380,10 +406,10 @@ final class BannerSession: NSObject {
 
     // MARK: - Sending
 
-    /// No encryption layer: MultipeerConnectivity's own one (DTLS) kept breaking links between
+    /// MultipeerConnectivity's own encryption (DTLS) is off: it kept breaking links between
     /// iPhones, iPads and Macs a moment after they connected ("Bad Record MAC", then the link was
-    /// closed), especially with a device on both Wi-Fi and a USB cable. Only the banner's text and
-    /// layout travel, between the user's own devices nearby. Every device must use the same setting.
+    /// closed), especially with a device on both Wi-Fi and a USB cable. Every message is encrypted
+    /// by the app instead (see BannerCrypto). Every device must use the same setting.
     private func makeSession() -> MCSession {
         let session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .none)
         session.delegate = self
@@ -392,7 +418,12 @@ final class BannerSession: NSObject {
 
     private func send(_ message: BannerMessage, to peers: [MCPeerID], reliably: Bool) {
         guard let session, !peers.isEmpty, let data = message.encoded() else { return }
-        try? session.send(data, toPeers: peers, with: reliably ? .reliable : .unreliable)
+        // Each peer has its own key, so each gets its own sealed copy
+        let keys = peerKeys.withLock { keys in peers.map { keys[$0] } }
+        for (peer, key) in zip(peers, keys) {
+            guard let key, let sealed = BannerCrypto.seal(data, with: key) else { continue }
+            try? session.send(sealed, toPeers: [peer], with: reliably ? .reliable : .unreliable)
+        }
     }
 
     /// Host: sends the row and shared settings to every member.
@@ -510,10 +541,16 @@ final class BannerSession: NSObject {
         }
     }
 
-    /// Host: decides on an invitation. Everyone is let in without asking, up to the session's limit.
-    private func shouldAccept(_ peer: MCPeerID, device: BannerDevice?) -> MCSession? {
-        guard role == .hosting, let session, let device,
+    /// Host: decides on an invitation. Everyone is let in without asking, up to the session's limit,
+    /// as long as the request is sealed properly: the member's public key, then its details.
+    private func shouldAccept(_ peer: MCPeerID, context: Data?) -> MCSession? {
+        guard role == .hosting, let session, let context, context.count > BannerCrypto.publicKeyLength,
               session.connectedPeers.count + pendingMembers.count < Self.maxMembers else { return nil }
+        let memberKey = Data(context.prefix(BannerCrypto.publicKeyLength))
+        guard let key = BannerCrypto.sharedKey(mine: keyPair, theirs: memberKey, hostKey: publicKey, memberKey: memberKey),
+              let details = BannerCrypto.open(Data(context.dropFirst(BannerCrypto.publicKeyLength)), with: key),
+              let device = BannerDevice.decoded(from: details) else { return nil }
+        peerKeys.withLock { $0[peer] = key }
         pendingMembers[peer] = device
         return session
     }
@@ -524,6 +561,7 @@ final class BannerSession: NSObject {
         guard id != localDevice.id else { return }
         let host = NearbyHost(id: id, name: info?["name"] ?? peer.displayName)
         hostPeers[id] = peer
+        hostKeys[id] = info?["key"].flatMap { Data(base64Encoded: $0) }
         if let index = nearbyHosts.firstIndex(where: { $0.id == id }) {
             nearbyHosts[index] = host
         } else {
@@ -538,7 +576,10 @@ final class BannerSession: NSObject {
     private func lostHost(_ peer: MCPeerID) {
         guard role == .browsing else { return }
         let ids = hostPeers.filter { $0.value == peer }.map(\.key)
-        for id in ids { hostPeers[id] = nil }
+        for id in ids {
+            hostPeers[id] = nil
+            hostKeys[id] = nil
+        }
         nearbyHosts.removeAll { ids.contains($0.id) }
     }
 
@@ -564,6 +605,8 @@ final class BannerSession: NSObject {
         pingTask = nil
 
         hostPeers = [:]
+        hostKeys = [:]
+        peerKeys.withLock { $0.removeAll() }
         hostPeer = nil
         hostName = ""
         memberDevices = [:]
@@ -653,7 +696,7 @@ final class BannerSession: NSObject {
 }
 
 private extension BannerDevice {
-    /// The device as an invitation's context, so the host knows who is joining before they connect.
+    /// The device's details, sealed into the request to join, so the host knows who is joining before they connect.
     nonisolated static func encoded(_ device: BannerDevice) -> Data? {
         try? PropertyListEncoder().encode(device)
     }
@@ -677,11 +720,15 @@ extension BannerSession: MCSessionDelegate {
 
     nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
         let received = Date().timeIntervalSinceReferenceDate
-        guard let message = BannerMessage.decoded(from: data) else { return }
+        // Anything not sealed with this peer's key is dropped
+        guard let key = peerKeys.withLock({ $0[peerID] }),
+              let opened = BannerCrypto.open(data, with: key),
+              let message = BannerMessage.decoded(from: opened) else { return }
         if case .ping(let id, let memberSent) = message {
             // Answer at once, here, so the host's time isn't held up waiting for the main actor
-            if let reply = BannerMessage.pong(id: id, memberSent: memberSent, hostTime: received).encoded() {
-                try? session.send(reply, toPeers: [peerID], with: .unreliable)
+            if let reply = BannerMessage.pong(id: id, memberSent: memberSent, hostTime: received).encoded(),
+               let sealed = BannerCrypto.seal(reply, with: key) {
+                try? session.send(sealed, toPeers: [peerID], with: .unreliable)
             }
             return
         }
@@ -705,9 +752,8 @@ extension BannerSession: MCSessionDelegate {
 
 extension BannerSession: MCNearbyServiceAdvertiserDelegate {
     nonisolated func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID, withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
-        let device = BannerDevice.decoded(from: context)
         Task { @MainActor in
-            let session = advertiser === self.advertiser ? self.shouldAccept(peerID, device: device) : nil
+            let session = advertiser === self.advertiser ? self.shouldAccept(peerID, context: context) : nil
             invitationHandler(session != nil, session)
         }
     }

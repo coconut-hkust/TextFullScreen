@@ -17,6 +17,10 @@ struct SavedSettingsSidebar: View {
 
     private var settings = DisplaySettings()
     @Environment(\.colorScheme) private var colorScheme
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
     @State private var isConfirmingDefaults = false
     /// The slot waiting for an answer to "save the text too?".
     @State private var slotToSave: Int?
@@ -124,12 +128,26 @@ struct SavedSettingsSidebar: View {
         onClose()
     }
 
-    private var width: CGFloat { Self.width(forScreen: previewScreenSize) }
+    private var width: CGFloat {
+        Self.width(forScreen: previewScreenSize, isCompact: isCompactScreen)
+    }
+
+    /// True on a phone-sized screen: compact in width or height, such as an iPhone, or iPhone Duo
+    /// folded shut. iPad and iPhone Duo opened are regular both ways. Never on the Mac.
+    private var isCompactScreen: Bool {
+        #if os(macOS)
+        false
+        #else
+        horizontalSizeClass == .compact || verticalSizeClass == .compact
+        #endif
+    }
 
     /// About a fifth of the screen's width, kept within sizes that leave the cards readable.
-    static func width(forScreen screen: CGSize) -> CGFloat {
+    /// A phone-sized screen (compact width or height, such as an iPhone, or iPhone Duo folded)
+    /// gets a narrow 190 points; a bigger one (iPad, or iPhone Duo opened) the fifth.
+    static func width(forScreen screen: CGSize, isCompact: Bool) -> CGFloat {
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .phone { return 190 }
+        if isCompact { return 190 }
         #endif
         let screenWidth = screen.width > 10 ? screen.width : 1280
         return min(max(screenWidth * 0.2, 240), 440)

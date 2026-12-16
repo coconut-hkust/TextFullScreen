@@ -519,8 +519,9 @@ struct DisplaySettings: nonisolated DynamicProperty {
         for key in ["gifSize", "colorPadTab", "colorPadSliderMode"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
-        // And the last text shown, kept for Show Last Text
+        // And the texts shown, kept for Show Last Text and offered in Spotlight and Siri
         AppRouter.forgetLastText()
+        Task { await RecentTexts.clear() }
     }
 
     func clear(slot: Int) {

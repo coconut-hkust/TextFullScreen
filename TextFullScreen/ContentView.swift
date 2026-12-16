@@ -329,6 +329,8 @@ struct ContentView: View {
         }
         // Shortcuts, controls, widgets and textfullscreen:// links
         .onChange(of: AppRouter.shared.pending, initial: true) { _, action in perform(action) }
+        // Putting the text box away shows the text: kept for Spotlight and Siri to offer again
+        .onChange(of: isInputVisible) { _, isVisible in if !isVisible { RecentTexts.record(text) } }
         // Kept for Show Last Text
         .onChange(of: text) { _, newText in
             if !newText.isEmpty {

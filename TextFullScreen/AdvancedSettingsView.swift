@@ -20,7 +20,7 @@ struct AdvancedSettingsView: View {
     private var banner = BannerSession.shared
     /// Join Devices: how devices get into a banner this device hosts, its name, and its password
     /// (kept in the Keychain).
-    @AppStorage("bannerJoinMethod") private var joinMethod: BannerJoinMethod = .code
+    @AppStorage("bannerJoinMethod") private var joinMethod: BannerJoinMethod = .password
     @AppStorage("bannerName") private var bannerName = ""
     @AppStorage(BannerSession.customDeviceNameKey) private var customDeviceName = ""
     @State private var bannerPassword = ""
@@ -415,8 +415,8 @@ struct AdvancedSettingsView: View {
                         banner.updateLocalDeviceName(customDeviceName)
                     }
                 Picker("Connect With", selection: $joinMethod) {
-                    Text("Join Code").tag(BannerJoinMethod.code)
                     Text("Password").tag(BannerJoinMethod.password)
+                    Text("Join Code").tag(BannerJoinMethod.code)
                 }
                 if joinMethod == .password {
                     TextField("Banner Name", text: $bannerName, prompt: Text("Banner Name"))
@@ -800,10 +800,10 @@ struct JoinRequestRow: View {
 
 /// How devices get into a banner this device hosts.
 enum BannerJoinMethod: String {
+    /// Devices that give the banner's password join by themselves. The default.
+    case password
     /// Each device shows a code; the host's owner checks it matches and lets the device in.
     case code
-    /// Devices that give the banner's password join by themselves.
-    case password
 }
 
 private extension View {

@@ -89,6 +89,7 @@ struct GeneralSettingsView: View {
     private var settings = DisplaySettings()
     @State private var isColorPadShown = false
     @State private var isGradientPadShown = false
+    @State private var isCreditsShown = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -466,7 +467,8 @@ struct GeneralSettingsView: View {
         #endif
     }
 
-    /// Emoji style, appearance, whether Settings explains each feature, then the app's version, where its code lives, its licence, who made it and where to send ideas.
+    /// Emoji style, appearance, whether Settings explains each feature, the app's version, and
+    /// a Credits row that opens the links to the code, licence, emoji credits, developer and feedback form.
     private var aboutSection: some View {
         Section {
             Toggle("Sharp emoji", isOn: settings.$sharpEmoji)
@@ -475,27 +477,24 @@ struct GeneralSettingsView: View {
 
             LabeledContent("Version", value: appVersion)
 
-            aboutLink("Source Code on GitHub", systemImage: "chevron.left.forwardslash.chevron.right", url: supportURL)
-            aboutLink("Licence: PolyForm Noncommercial 1.0.0", systemImage: "doc.text", url: licenseURL)
-            aboutLink("Emoji: Twemoji, CC BY 4.0", systemImage: "face.smiling", url: emojiCreditsURL)
-            aboutLink("Developer: coconut-hkust", systemImage: "person.crop.circle", url: developerURL)
-            aboutLink("Send Feedback or Ideas", systemImage: "lightbulb", url: feedbackURL)
+            creditsRow
         } header: {
             Text("About")
         } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                descriptionText("Sharp emoji draws emoji in the Twemoji style, which stays sharp at any size. Off uses Apple's emoji, which blur when stretched to full screen.")
-                Text("Copyright 2026 coconut-hkust. Free for noncommercial use; commercial use needs permission from the author. Emoji graphics by Twemoji (Twitter), CC BY 4.0, drawn with Mozilla's Twemoji font. Feedback opens a short Google Form; no account needed.")
-            }
+            descriptionText("Sharp emoji draws emoji in the Twemoji style, which stays sharp at any size. Off uses Apple's emoji, which blur when stretched to full screen.")
         }
     }
 
-    private func aboutLink(_ title: String, systemImage: String, url: URL) -> some View {
-        Link(destination: url) {
+    /// Opens the Credits page: pushed onto the settings sheet's navigation stack on iPhone and
+    /// iPad, and shown as a sheet over the Settings window on the Mac, which has no back button.
+    @ViewBuilder
+    private var creditsRow: some View {
+        #if os(macOS)
+        Button { isCreditsShown = true } label: {
             HStack {
-                Label(title, systemImage: systemImage)
+                Label("Credits", systemImage: "info.circle")
                 Spacer()
-                Image(systemName: "arrow.up.right")
+                Image(systemName: "chevron.right")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
@@ -503,7 +502,24 @@ struct GeneralSettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(url.absoluteString)
+        .sheet(isPresented: $isCreditsShown) {
+            NavigationStack {
+                CreditsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { isCreditsShown = false }
+                        }
+                    }
+            }
+            .frame(width: 420, height: 380)
+        }
+        #else
+        NavigationLink {
+            CreditsView()
+        } label: {
+            Label("Credits", systemImage: "info.circle")
+        }
+        #endif
     }
 
     /// For example "1.010 (10)", from the app's Info.plist.
@@ -522,6 +538,46 @@ struct GeneralSettingsView: View {
             set: { settings.scrollSpeed = pow(2, $0) }
         )
     }
+}
+
+/// The Credits page, opened from About: where the code lives, its licence, the emoji credits,
+/// who made it and where to send ideas.
+struct CreditsView: View {
+    private var settings = DisplaySettings()
+
+    var body: some View {
+        Form {
+            Section {
+                aboutLink("Source Code on GitHub", systemImage: "chevron.left.forwardslash.chevron.right", url: supportURL)
+                aboutLink("Licence: PolyForm Noncommercial 1.0.0", systemImage: "doc.text", url: licenseURL)
+                aboutLink("Emoji: Twemoji, CC BY 4.0", systemImage: "face.smiling", url: emojiCreditsURL)
+                aboutLink("Developer: coconut-hkust", systemImage: "person.crop.circle", url: developerURL)
+                aboutLink("Send Feedback or Ideas", systemImage: "lightbulb", url: feedbackURL)
+            } footer: {
+                Text("Copyright 2026 coconut-hkust. Free for noncommercial use; commercial use needs permission from the author. Emoji graphics by Twemoji (Twitter), CC BY 4.0, drawn with Mozilla's Twemoji font. Feedback opens a short Google Form; no account needed.")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Credits")
+        .appAppearance(settings.appScheme)
+    }
+
+    private func aboutLink(_ title: String, systemImage: String, url: URL) -> some View {
+        Link(destination: url) {
+            HStack {
+                Label(title, systemImage: systemImage)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(url.absoluteString)
+    }
+
 }
 
 /// The Saved Settings page: a tab of the Settings window on the Mac and of the settings sheet

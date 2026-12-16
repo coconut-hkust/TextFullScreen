@@ -1051,11 +1051,11 @@ struct WallpaperCropEditor: View {
             VStack {
                 HStack {
                     Button("Cancel", role: .cancel) { onDone(edit, nil) }
-                        .buttonStyle(.glass)
+                        .cropGlassButton()
                         .keyboardShortcut(.cancelAction) // Esc on an iPad keyboard
                     Spacer()
                     Button(isNew ? "Add" : "Done") { onDone(edit, crop) }
-                        .buttonStyle(.glassProminent)
+                        .cropGlassButton(prominent: true)
                         .keyboardShortcut(.defaultAction) // Return on an iPad keyboard
                 }
                 .controlSize(.large)
@@ -1072,14 +1072,14 @@ struct WallpaperCropEditor: View {
                         zoomSlider
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .glassEffect()
+                            .cropGlassBackground()
                         Button {
                             withAnimation(.easeOut(duration: 0.2)) { crop = WallpaperCrop() }
                         } label: {
                             Image(systemName: "arrow.counterclockwise")
                                 .frame(width: 24, height: 24)
                         }
-                        .buttonStyle(.glass)
+                        .cropGlassButton()
                         .buttonBorderShape(.circle)
                         .disabled(crop == WallpaperCrop())
                         .accessibilityLabel("Reset")
@@ -1404,5 +1404,27 @@ private struct SwatchTileMenu: ViewModifier {
         actions.filter { !$0.isDisabled }.reduce(AnyView(view)) { view, action in
             AnyView(view.accessibilityAction(named: action.title, action.perform))
         }
+    }
+}
+
+/// Liquid Glass for the photo cropper's controls. visionOS has no Liquid Glass button styles or
+/// glassEffect, so there the controls use its own bordered styles and glass background.
+private extension View {
+    @ViewBuilder
+    func cropGlassButton(prominent: Bool = false) -> some View {
+        #if os(visionOS)
+        if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
+        #else
+        if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+        #endif
+    }
+
+    @ViewBuilder
+    func cropGlassBackground() -> some View {
+        #if os(visionOS)
+        glassBackgroundEffect()
+        #else
+        glassEffect()
+        #endif
     }
 }

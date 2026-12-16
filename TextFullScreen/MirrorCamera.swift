@@ -128,6 +128,14 @@ import UIKit
     /// Turning frames into pictures for `snapshot()`. A CIContext is costly to make, so it's kept.
     @ObservationIgnored private lazy var imageContext = CIContext()
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    #if os(macOS)
+    private struct WeakWindow {
+        weak var window: NSWindow?
+    }
+    /// The window hosting each mounted Mirror preview, so visibility checks track only windows
+    /// actually showing the mirror (not Settings or About).
+    @ObservationIgnored private var previewWindows: [ObjectIdentifier: WeakWindow] = [:]
+    #endif
 
     private enum Keys {
         static let position = "mirrorCameraPosition"
@@ -150,7 +158,7 @@ import UIKit
         #if os(iOS)
         appIsActive = UIApplication.shared.applicationState == .active
         #else
-        appIsActive = !NSApplication.shared.isHidden
+        appIsActive = false
         #endif
         observeNotifications()
     }
@@ -171,9 +179,13 @@ import UIKit
     }
 
     /// Reads the permission again, as it can be changed in Settings while the app is open.
-    private func refreshAccess() {
+    /// Returns true if the permission status changed.
+    @discardableResult
+    private func refreshAccess() -> Bool {
         let latest = Self.currentAccess(hasCamera: currentDevice != nil)
-        if latest != access { access = latest }
+        guard latest != access else { return false }
+        access = latest
+        return true
     }
 
     private static func currentAccess(hasCamera: Bool) -> Access {
@@ -383,29 +395,76 @@ import UIKit
         }
         #else
         // A Mac app stays on screen while another app is in front, and the mirror may well be
-        // full screen on a second display then, so the camera only stops when none of the app's
-        // windows can be seen: the app is hidden (⌘H), its windows are minimised to the Dock or
-        // covered completely, or the screen is locked or asleep.
+        // full screen on a second display then, so the camera stays on only while at least one
+        // window actually showing the Mirror preview is visible (not hidden, minimised to the Dock,
+        // completely covered, or closed). Other windows like Settings don't keep the camera on.
         for name in [NSApplication.didHideNotification, NSApplication.didUnhideNotification,
                      NSApplication.didChangeOcclusionStateNotification,
-                     NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
+                     NSWindow.didChangeOcclusionStateNotification,
+                     NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification,
+                     NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification] {
             observe(name) { camera in
-                camera.appIsActive = Self.appCanBeSeen
-                camera.sync()
+                camera.refreshVisibility()
             }
         }
+        observers.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] note in
+            let closingWindow = note.object as? NSWindow
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if let closingWindow {
+                    self.previewWindows = self.previewWindows.filter { $0.value.window != nil && $0.value.window !== closingWindow }
+                }
+                self.refreshVisibility()
+            }
+        })
         observe(NSApplication.didBecomeActiveNotification) { camera in
-            camera.refreshAccess()
-            camera.sync()
+            let accessChanged = camera.refreshAccess()
+            if !camera.refreshVisibility(), accessChanged {
+                camera.sync()
+            }
         }
         #endif
     }
 
     #if os(macOS)
-    /// Whether any of the app's windows can be seen now.
-    private static var appCanBeSeen: Bool {
-        !NSApp.isHidden && NSApp.occlusionState.contains(.visible)
-            && NSApp.windows.contains { $0.isVisible && !$0.isMiniaturized }
+    /// Records which window hosts a mounted Mirror preview view. Only re-syncs if the window
+    /// or overall preview visibility actually changed, preventing retry loops on camera failure.
+    func registerPreview(_ view: NSView, window: NSWindow?) {
+        let key = ObjectIdentifier(view)
+        guard previewWindows[key]?.window !== window else { return }
+        if let window {
+            previewWindows[key] = WeakWindow(window: window)
+        } else {
+            previewWindows[key] = nil
+        }
+        refreshVisibility()
+    }
+
+    /// Removes a dismantled Mirror preview view from visibility tracking.
+    func unregisterPreview(_ view: NSView) {
+        guard previewWindows.removeValue(forKey: ObjectIdentifier(view)) != nil else { return }
+        refreshVisibility()
+    }
+
+    /// Updates `appIsActive` from currently visible Mirror preview windows and syncs only on change.
+    /// Returns true if `sync()` was called.
+    @discardableResult
+    private func refreshVisibility() -> Bool {
+        previewWindows = previewWindows.filter { $0.value.window != nil }
+        let visible = previewCanBeSeen
+        guard visible != appIsActive else { return false }
+        appIsActive = visible
+        sync()
+        return true
+    }
+
+    /// Whether at least one window actually showing the Mirror preview can be seen now.
+    private var previewCanBeSeen: Bool {
+        guard !NSApp.isHidden, NSApp.occlusionState.contains(.visible) else { return false }
+        return previewWindows.values.contains { box in
+            guard let window = box.window else { return false }
+            return window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
+        }
     }
     #endif
 
@@ -758,7 +817,7 @@ private struct CameraPreview: NSViewRepresentable {
     let zoom: Double
 
     func makeNSView(context: Context) -> PreviewView {
-        PreviewView(session: camera.engine.session)
+        PreviewView(camera: camera)
     }
 
     func updateNSView(_ view: PreviewView, context: Context) {
@@ -768,17 +827,20 @@ private struct CameraPreview: NSViewRepresentable {
 
     static func dismantleNSView(_ view: PreviewView, coordinator: ()) {
         view.previewLayer.session = nil
+        view.camera?.unregisterPreview(view)
     }
 
     final class PreviewView: NSView {
         let previewLayer: AVCaptureVideoPreviewLayer
+        weak var camera: MirrorCamera?
 
         var zoom: CGFloat = 1 {
             didSet { if zoom != oldValue { needsLayout = true } }
         }
 
-        init(session: AVCaptureSession) {
-            previewLayer = AVCaptureVideoPreviewLayer(session: session)
+        init(camera: MirrorCamera) {
+            self.camera = camera
+            previewLayer = AVCaptureVideoPreviewLayer(session: camera.engine.session)
             super.init(frame: .zero)
             wantsLayer = true
             layer?.masksToBounds = true
@@ -788,6 +850,11 @@ private struct CameraPreview: NSViewRepresentable {
 
         required init?(coder: NSCoder) {
             fatalError("init(coder:) has not been implemented")
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            camera?.registerPreview(self, window: window)
         }
 
         override func layout() {

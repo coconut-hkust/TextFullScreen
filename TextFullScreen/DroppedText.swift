@@ -12,10 +12,15 @@ nonisolated struct DroppedText: Transferable {
 
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd", "mkdn", "mdtext"]
 
+    /// Largest text file read on drop (2 MB), preventing memory exhaustion on huge files.
+    static let maxFileBytes = 2 * 1024 * 1024
+
+    enum ImportError: Error { case notLocalFile, tooLarge }
+
     static var transferRepresentation: some TransferRepresentation {
         // A file (from Finder, Files…), so its name can tell whether it's Markdown
         FileRepresentation(importedContentType: .plainText) { received in
-            let data = try Data(contentsOf: received.file)
+            let data = try readLocalFile(received.file)
             return DroppedText(
                 text: decode(data),
                 isMarkdownFile: markdownExtensions.contains(received.file.pathExtension.lowercased())
@@ -23,6 +28,13 @@ nonisolated struct DroppedText: Transferable {
         }
         // Selected text dragged out of another app
         ProxyRepresentation(importing: { (string: String) in DroppedText(text: string) })
+    }
+
+    static func readLocalFile(_ url: URL) throws -> Data {
+        guard url.isFileURL else { throw ImportError.notLocalFile }
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size <= maxFileBytes else { throw ImportError.tooLarge }
+        return try Data(contentsOf: url, options: .mappedIfSafe)
     }
 
     /// Reads UTF-8 (or UTF-16 with a byte-order mark), falling back to Latin-1 so nothing is refused.

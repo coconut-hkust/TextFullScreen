@@ -22,8 +22,13 @@ struct AdvancedSettingsView: View {
     /// (kept in the Keychain).
     @AppStorage("bannerJoinMethod") private var joinMethod: BannerJoinMethod = .code
     @AppStorage("bannerName") private var bannerName = ""
+    @AppStorage(BannerSession.customDeviceNameKey) private var customDeviceName = ""
     @State private var bannerPassword = ""
     @State private var didLoadPassword = false
+    /// True only after the person actually edits the password field, so closing Settings after a
+    /// denied/failed Keychain read never deletes the saved password.
+    @State private var passwordDirty = false
+    @State private var passwordStoreError: String?
     /// Shows the password as text, for checking what was typed. Hidden again each time
     /// Settings opens.
     @State private var showsPassword = false
@@ -401,12 +406,20 @@ struct AdvancedSettingsView: View {
         Section {
             switch banner.role {
             case .idle:
+                TextField("This Device", text: $customDeviceName, prompt: Text(DeviceScreen.deviceName))
+                    .exactTextEntry()
+                    .onChange(of: customDeviceName) {
+                        if customDeviceName.count > BannerSession.maxBannerNameLength {
+                            customDeviceName = String(customDeviceName.prefix(BannerSession.maxBannerNameLength))
+                        }
+                        banner.updateLocalDeviceName(customDeviceName)
+                    }
                 Picker("Connect With", selection: $joinMethod) {
                     Text("Join Code").tag(BannerJoinMethod.code)
                     Text("Password").tag(BannerJoinMethod.password)
                 }
                 if joinMethod == .password {
-                    TextField("Device Name", text: $bannerName, prompt: Text("Device Name"))
+                    TextField("Banner Name", text: $bannerName, prompt: Text("Banner Name"))
                         .exactTextEntry()
                         .focused($editingAccount, equals: .name)
                         .onChange(of: bannerName) {
@@ -417,19 +430,34 @@ struct AdvancedSettingsView: View {
                         }
                     passwordField
                         .onChange(of: bannerPassword) {
-                            if editingAccount != nil { banner.clearError() }
+                            if editingAccount == .password {
+                                banner.clearError()
+                                passwordDirty = true
+                                passwordStoreError = nil
+                            }
                         }
                         .task(id: bannerPassword) {
-                            // Only what the person types, not the saved password filling in
-                            guard didLoadPassword, editingAccount == .password else { return }
+                            // Only save what the person typed, not the saved password filling in
+                            guard passwordDirty else { return }
                             try? await Task.sleep(for: .milliseconds(600))
-                            guard !Task.isCancelled else { return }
-                            BannerPasswordStore.save(bannerPassword)
+                            guard !Task.isCancelled, passwordDirty else { return }
+                            flushPasswordToKeychain()
                         }
+                    if !bannerPassword.isEmpty && bannerPassword.count < BannerCrypto.minPasswordLength {
+                        Text("Use at least \(BannerCrypto.minPasswordLength) characters.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let passwordStoreError {
+                        Text(passwordStoreError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
                 }
+                Toggle("Pause New Devices", isOn: Binding(get: { banner.pausesNewDevices }, set: { banner.pausesNewDevices = $0 }))
                 Button {
                     if joinMethod == .password {
-                        BannerPasswordStore.save(bannerPassword)
+                        if passwordDirty { flushPasswordToKeychain() }
                         banner.startHosting(name: bannerName, password: bannerPassword)
                     } else {
                         banner.startHosting()
@@ -437,10 +465,10 @@ struct AdvancedSettingsView: View {
                 } label: {
                     Label("Start a Banner", systemImage: "rectangle.split.3x1")
                 }
-                .disabled(joinMethod == .password && bannerPassword.isEmpty)
+                .disabled(joinMethod == .password && !passwordCredentialsValid)
                 Button {
                     if joinMethod == .password {
-                        BannerPasswordStore.save(bannerPassword)
+                        if passwordDirty { flushPasswordToKeychain() }
                         banner.startBrowsing(name: bannerName, password: bannerPassword)
                     } else {
                         banner.startBrowsing()
@@ -448,7 +476,7 @@ struct AdvancedSettingsView: View {
                 } label: {
                     Label("Join a Banner…", systemImage: "rectangle.badge.plus")
                 }
-                .disabled(joinMethod == .password && (bannerPassword.isEmpty || bannerName.trimmingCharacters(in: .whitespaces).isEmpty))
+                .disabled(joinMethod == .password && !passwordCredentialsValid)
             case .browsing:
                 switch banner.joinStatus {
                 case .connecting(let hostName):
@@ -482,7 +510,7 @@ struct AdvancedSettingsView: View {
                         }
                         LocalNetworkHint()
                     } else {
-                        Button("Try Again") { banner.tryAgain() }
+                        Button("Try Again") { banner.tryAgain(password: bannerPassword) }
                     }
                     Button("Stop Looking", role: .cancel) { banner.leave() }
                 case nil:
@@ -502,13 +530,14 @@ struct AdvancedSettingsView: View {
                     Button("Stop Looking", role: .cancel) { banner.leave() }
                 }
             case .hosting:
-                LabeledContent(banner.usesPassword ? "Device Name" : "Seen Nearby As", value: banner.advertisedName)
+                LabeledContent(banner.usesPassword ? "Banner Name" : "Seen Nearby As", value: banner.advertisedName)
                 if banner.usesPassword {
                     Label("Devices that give the password join by themselves.", systemImage: "lock.fill")
                         .foregroundStyle(.secondary)
                 }
-                if let until = banner.declinesUntil, until > .now {
-                    // After too many wrong passwords
+                Toggle("Pause New Devices", isOn: Binding(get: { banner.pausesNewDevices }, set: { banner.pausesNewDevices = $0 }))
+                if !banner.pausesNewDevices, let until = banner.declinesUntil, until > .now {
+                    // After too many wrong passwords or repeated denials
                     LabeledContent("Declining New Devices") {
                         Text(timerInterval: Date.now...until, countsDown: true)
                             .monospacedDigit()
@@ -585,15 +614,45 @@ struct AdvancedSettingsView: View {
         } footer: {
             descriptionText(joinFooter)
         }
-        // Read the saved password once. It's saved a moment after typing stops, not on every
-        // key: writing the Keychain as each letter was typed lost letters typed quickly.
-        .task {
+        // Load the saved password only when Password mode is selected, avoiding Keychain reads
+        // (and macOS Keychain prompts) for people using Join Code. Save only when edited.
+        .task(id: joinMethod) {
+            guard joinMethod == .password else {
+                bannerPassword = ""
+                didLoadPassword = false
+                passwordDirty = false
+                passwordStoreError = nil
+                return
+            }
             guard !didLoadPassword else { return }
-            didLoadPassword = true
-            bannerPassword = BannerPasswordStore.load()
+            switch BannerPasswordStore.load() {
+            case .found(let saved):
+                bannerPassword = saved
+                didLoadPassword = true
+                passwordStoreError = nil
+            case .notFound:
+                didLoadPassword = true
+                passwordStoreError = nil
+            case .failed:
+                passwordStoreError = "Couldn't read the saved password from the Keychain."
+            }
         }
         .onDisappear {
-            if didLoadPassword { BannerPasswordStore.save(bannerPassword) }
+            if passwordDirty { flushPasswordToKeychain() }
+        }
+    }
+
+    private var passwordCredentialsValid: Bool {
+        !bannerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && bannerPassword.count >= BannerCrypto.minPasswordLength
+    }
+
+    private func flushPasswordToKeychain() {
+        passwordDirty = false
+        if BannerPasswordStore.save(bannerPassword) {
+            passwordStoreError = nil
+        } else {
+            passwordStoreError = "Couldn't save the password to the Keychain."
         }
     }
 
@@ -606,7 +665,7 @@ struct AdvancedSettingsView: View {
                 : "Devices that ask to join wait until you let them in: allow one only if it shows the same code."
             return "\(joining) Decline for \(BannerSession.declineMinutes) Minutes turns a device away and ignores it for that long. Put the screens side by side in a row. \(reorder) Show Numbers puts each one's place on its screen. Your text, look and movement run across all of them, with letters the same real size on each. Add a gap to let letters pass behind the bezels."
         default:
-            return "Line up several iPhones, iPads and Macs to show one long banner. Start a banner on one, then choose Join a Banner on the others. With Join Code, let each one in on the first after checking its code. With Password, enter the same device name and password on every device: the one that starts the banner uses them, and the others find it by that name and join by themselves. They find each other nearby, without the internet or the same Wi-Fi, and everything they send each other is encrypted."
+            return "Line up several iPhones, iPads and Macs to show one long banner. This Device is the name shown to other devices (useful on iPhone and iPad, where apps can't read the device's name from Settings). With Join Code, let each device in on the host after checking its code. With Password, enter the same banner name and password (at least 6 characters) on every device: the host uses them, and the others match the banner privately and join by themselves. Turn on Pause New Devices to stop new devices from joining while keeping devices already in the banner."
         }
     }
 

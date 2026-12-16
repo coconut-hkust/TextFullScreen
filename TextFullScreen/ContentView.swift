@@ -31,6 +31,10 @@ struct ContentView: View {
     #endif
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.fontResolutionContext) private var fontContext
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
     @State private var zoomAtPinchStart: Double?
     /// The Saved Settings sidebar on the right, opened by dragging or swiping to the left.
     @State private var isSavedSidebarShown = false
@@ -66,6 +70,8 @@ struct ContentView: View {
             
             // 2. Main Content (The Large Text)
             GeometryReader { geometry in
+                // On iPhone Duo half open like a laptop, the text keeps above the fold
+                let textHeight = geometry.heightAboveFold
                 ZStack {
                     if text.isEmpty && !banner.isActive {
                         // The placeholder, centered by its drawn letters (from the top of "T" to the
@@ -73,15 +79,16 @@ struct ContentView: View {
                         // Text by its line boxes left it low, as they hold room above capitals and
                         // below the last baseline. It breaks onto two rows on a narrow screen.
                         FillingTextView(
-                            text: geometry.size.width < geometry.size.height ? "type\nsomething..." : "type something...",
+                            text: geometry.size.width < textHeight ? "type\nsomething..." : "type something...",
                             font: .standard, // Always SF Pro, whatever typeface is chosen for the text
                             weight: .bold,
                             fill: 0.9,
                             color: placeholderColor,
                             maxFontSize: 80
                         )
-                        .offset(y: -placeholderLift(in: geometry.frame(in: .global)))
-                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .offset(y: textHeight < geometry.size.height ? 0 : -placeholderLift(in: geometry.frame(in: .global)))
+                        .frame(width: geometry.size.width, height: textHeight)
+                        .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
                         #if !os(macOS)
                         // With nothing typed yet, a tap only puts the keyboard away
                         .contentShape(Rectangle())
@@ -96,7 +103,8 @@ struct ContentView: View {
                         // The text, fitted or moving, with its effects and animations
                         SceneView(scene: scene)
                             .id(settings.scrollEnabled ? settings.scrollDirection : nil) // Start again from the edge when the direction changes
-                            .frame(width: geometry.size.width, height: geometry.size.height)
+                            .frame(width: geometry.size.width, height: textHeight)
+                            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
                             .contentShape(Rectangle())
                             .onTapGesture(perform: toggleInputPanel)
                     }
@@ -441,6 +449,10 @@ struct ContentView: View {
             SettingsSheet(windowHeight: windowHeight)
         }
         #else
+        #if os(iOS)
+        // Popovers in the settings show as sheets only on a phone-sized window (see FittedSheet)
+        .environment(\.popoversShowAsSheets, isCompactScreen)
+        #endif
         // Use the whole screen: no status bar, and the home indicator fades when not in use
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -553,7 +565,18 @@ struct ContentView: View {
 
     /// How far the sidebar moves between open and fully out of sight.
     private var sidebarTravel: CGFloat {
-        SavedSettingsSidebar.width(forScreen: AppRouter.shared.displaySize) + sidebarInsets.trailing + 30 // its shadow
+        SavedSettingsSidebar.width(forScreen: AppRouter.shared.displaySize, isCompact: isCompactScreen)
+            + sidebarInsets.trailing + 30 // its shadow
+    }
+
+    /// True on a phone-sized screen: compact in width or height, such as an iPhone, or iPhone Duo
+    /// folded shut. iPad and iPhone Duo opened are regular both ways. Never on the Mac.
+    private var isCompactScreen: Bool {
+        #if os(macOS)
+        false
+        #else
+        horizontalSizeClass == .compact || verticalSizeClass == .compact
+        #endif
     }
 
     /// How far right of its open place the sidebar sits.
@@ -717,13 +740,13 @@ struct ContentView: View {
     }
     #endif
 
-    /// How far to raise the placeholder from the middle of `area`. On an upright iPhone it's
-    /// centered in the space between the top of the screen and the top of the input panel, so it
-    /// doesn't look low above the panel. In landscape, with the panel hidden, and on iPad and Mac,
-    /// it stays in the middle of the screen.
+    /// How far to raise the placeholder from the middle of `area`. On an upright iPhone-sized
+    /// screen (compact width) it's centered in the space between the top of the screen and the top
+    /// of the input panel, so it doesn't look low above the panel. In landscape, with the panel
+    /// hidden, and on wider screens (iPad, iPhone Duo opened, Mac), it stays in the middle.
     private func placeholderLift(in area: CGRect) -> CGFloat {
         #if os(iOS)
-        guard UIDevice.current.userInterfaceIdiom == .phone, area.height > area.width, isInputVisible,
+        guard horizontalSizeClass == .compact, area.height > area.width, isInputVisible,
               let panelTop = inputPanelTop, panelTop > area.minY, panelTop < area.maxY else { return 0 }
         return area.midY - (area.minY + panelTop) / 2
         #else

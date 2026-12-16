@@ -21,9 +21,9 @@ nonisolated struct DeviceScreen {
     /// so a scaled ("looks like") resolution is taken into account. Falls back to 127 points per
     /// inch when the display doesn't report a believable size, as some projectors and TVs don't.
     ///
-    /// iPhone and iPad: there's no public way to ask, so it's the model's pixels per inch (from
-    /// `pixelsPerInch(forModel:)`, or a guess by device kind and scale) divided by how many pixels
-    /// make up a point, then by 25.4 millimetres per inch.
+    /// iPhone and iPad: there's no public way to ask, so it's the pixels per inch of the model and
+    /// the screen in use (from `pixelsPerInch(forModel:screenPixels:)`, or a guess by device kind
+    /// and scale) divided by how many pixels make up a point, then by 25.4 millimetres per inch.
     @MainActor static var pointsPerMillimetre: Double {
         #if os(macOS)
         return macPointsPerMillimetre ?? fallbackPointsPerMillimetre
@@ -91,12 +91,20 @@ nonisolated struct DeviceScreen {
 
     #if os(iOS)
     /// The screen's points per millimetre: its pixels per inch, over pixels per point, over 25.4.
+    ///
+    /// Read from the screen the app is showing on right now, so it stays right on a device with
+    /// more than one screen, such as iPhone Duo, whose small outer screen and large inner one
+    /// each take over when it's folded or unfolded. Join Devices asks again whenever the app's
+    /// size changes, which it does on every fold.
     @MainActor private static var iOSPointsPerMillimetre: Double {
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        guard let screen = currentScreen else {
-            // No window yet: assume a typical modern device until the screen size is next updated
-            return isPad ? 264.0 / 2 / 25.4 : 460.0 / 3 / 25.4
+        guard let scene = currentWindowScene else {
+            // No window yet: assume a typical modern device until the screen size is next updated.
+            // With no scene there's no trait collection to ask, so the device's own kind is used.
+            return UIDevice.current.userInterfaceIdiom == .pad ? 264.0 / 2 / 25.4 : 460.0 / 3 / 25.4
         }
+        let screen = scene.screen
+        // The kind of device the window is showing as, from its own traits rather than the device's
+        let isPad = scene.traitCollection.userInterfaceIdiom == .pad
         // nativeBounds is always portrait, in pixels; bounds turns with the device. Comparing the
         // short sides gives the same scale either way. On the Plus models before the iPhone X it's
         // about 2.61, not 3, as their drawing is shrunk to fit the panel.
@@ -105,17 +113,18 @@ nonisolated struct DeviceScreen {
         let nativeScale = shortSidePoints > 0 ? Double(shortSidePixels / shortSidePoints) : Double(screen.nativeScale)
         guard nativeScale > 0 else { return fallbackPointsPerMillimetre }
 
-        let ppi = pixelsPerInch(forModel: modelIdentifier)
+        let ppi = pixelsPerInch(forModel: modelIdentifier, screenPixels: screen.nativeBounds.size)
             ?? guessedPixelsPerInch(isPad: isPad, nativeScale: nativeScale, pointSize: screen.bounds.size)
         return ppi / nativeScale / 25.4
     }
 
-    /// The screen of the app's frontmost window scene. UIScreen.main is deprecated, so the
-    /// screen is found through the scene the app is showing in.
-    @MainActor private static var currentScreen: UIScreen? {
+    /// The app's frontmost window scene, whose screen is the one the app is showing on.
+    /// UIScreen.main is deprecated, and on a device with two screens it can be the wrong one.
+    @MainActor private static var currentWindowScene: UIWindowScene? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        return scene?.screen
+        return scenes.first { $0.activationState == .foregroundActive }
+            ?? scenes.first { $0.activationState == .foregroundInactive }
+            ?? scenes.first
     }
 
     /// The best guess for a model missing from the table, such as one newer than this app.
@@ -144,9 +153,17 @@ nonisolated struct DeviceScreen {
     }
 
     /// The screen's pixels per inch for an iPhone or iPad model identifier, or nil when the model
-    /// isn't known. Covers the iPhone 8 and X through the iPhone 17 family and Air, and every iPad:
-    /// iPads are 264 ppi apart from the iPad mini at 326.
-    static func pixelsPerInch(forModel model: String) -> Double? {
+    /// isn't known. Covers the iPhone 8 and X through the iPhone 17 family and Air, iPhone Duo, and
+    /// every iPad: iPads are 264 ppi apart from the iPad mini at 326.
+    ///
+    /// `screenPixels` is the size of the screen being shown on (`nativeBounds`), for a model with
+    /// more than one screen, each of which can have its own density.
+    static func pixelsPerInch(forModel model: String, screenPixels: CGSize = .zero) -> Double? {
+        if let screens = multiScreenPixelsPerInch[model] {
+            let key = ScreenPixels(screenPixels)
+            // A screen the table doesn't know, such as an external display mirrored, takes the first
+            return screens.first { $0.screen == key }?.ppi ?? screens.first?.ppi
+        }
         if let ppi = iPhonePixelsPerInch[model] { return ppi }
         if model.hasPrefix("iPad") {
             return iPadMiniModels.contains(model) ? 326 : 264
@@ -178,6 +195,31 @@ nonisolated struct DeviceScreen {
         "iPhone17,1": 460, "iPhone17,2": 460, "iPhone17,3": 460, "iPhone17,4": 460, "iPhone17,5": 460,
         // iPhone 17 Pro, 17 Pro Max, 17, Air
         "iPhone18,1": 460, "iPhone18,2": 460, "iPhone18,3": 460, "iPhone18,4": 460,
+    ]
+
+    /// A screen's size in pixels, short side first, so it matches whichever way the device is held.
+    private struct ScreenPixels: Equatable {
+        var short: Int
+        var long: Int
+
+        init(short: Int, long: Int) {
+            self.short = short
+            self.long = long
+        }
+
+        init(_ size: CGSize) {
+            short = Int(min(size.width, size.height).rounded())
+            long = Int(max(size.width, size.height).rounded())
+        }
+    }
+
+    /// Pixels per inch for each screen of a model with more than one, by the screen's size in pixels.
+    private static let multiScreenPixelsPerInch: [String: [(screen: ScreenPixels, ppi: Double)]] = [
+        // iPhone Duo: the outer screen, then the inner one
+        "iPhone19,4": [
+            (ScreenPixels(short: 1398, long: 2034), 460),
+            (ScreenPixels(short: 2007, long: 2853), 460),
+        ],
     ]
 
     /// Every iPad mini with a Retina screen, from the mini 2 to the mini with A17 Pro.

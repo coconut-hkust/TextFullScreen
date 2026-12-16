@@ -760,7 +760,8 @@ struct SettingsMenuItem: View {
 #if os(iOS)
 /// On iPhone a popover becomes a full-height sheet, which left the small pads floating in a large
 /// empty panel. This sizes the sheet to the pad instead, so a swipe down anywhere outside the pad
-/// (or on the grabber) goes back to the settings. Used on iPhone only; iPad keeps its popover.
+/// (or on the grabber) goes back to the settings. Used only where popovers become sheets; iPad
+/// and iPhone Duo opened keep their popover.
 private struct FittedSheet: ViewModifier {
     @State private var height: CGFloat = 400
 
@@ -776,16 +777,36 @@ private struct FittedSheet: ViewModifier {
 }
 #endif
 
+#if os(iOS)
+extension EnvironmentValues {
+    /// True when the app's window is phone-sized (compact in width or height), where a popover
+    /// shows as a sheet instead. Set by the main window from its own size classes and passed on
+    /// into the settings sheet and its popovers, whose own size classes describe the popover, not
+    /// the screen. It changes as the window does: iPhone Duo folded is compact, opened it isn't.
+    @Entry var popoversShowAsSheets = true
+}
+
+/// Applies `FittedSheet` only where the popover has turned into a sheet.
+private struct FittedSheetWhenAdapted: ViewModifier {
+    @Environment(\.popoversShowAsSheets) private var popoversShowAsSheets
+
+    func body(content: Content) -> some View {
+        if popoversShowAsSheets {
+            content.modifier(FittedSheet())
+        } else {
+            content
+        }
+    }
+}
+#endif
+
 extension View {
-    /// See `FittedSheet`. Only on iPhone: an iPad popover and the Mac are left as they are.
+    /// See `FittedSheet`. Only where a popover shows as a sheet: on iPhone, iPhone Duo folded, or a
+    /// narrow iPad window. A real popover (iPad, iPhone Duo opened) and the Mac are left as they are.
     @ViewBuilder
     func fittedSheetOnPhone() -> some View {
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            modifier(FittedSheet())
-        } else {
-            self
-        }
+        modifier(FittedSheetWhenAdapted())
         #else
         self
         #endif

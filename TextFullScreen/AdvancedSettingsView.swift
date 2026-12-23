@@ -8,11 +8,13 @@ struct AdvancedSettingsView: View {
     private var settings = DisplaySettings()
     @State private var showsAllWallpapers = false
     @State private var isEffectPadShown = false
+    /// Export: the format and size last picked, and the file being made or saved.
+    @AppStorage("exportFormat") private var exportFormat: ExportFormat = .gif
     @AppStorage("gifSize") private var gifSize: GIFSize = .medium
-    @State private var gifProgress: Double?
-    @State private var gifTask: Task<Void, Never>?
-    @State private var gifResult: GIFMaker.Result?
-    @State private var isGIFFailed = false
+    @State private var exportProgress: Double?
+    @State private var exportTask: Task<Void, Never>?
+    @State private var exportResult: GIFMaker.Result?
+    @State private var failedFormat: ExportFormat?
     /// Join Devices: the row being dragged, where the drag started, and each row's middle on screen.
     @State private var draggedDeviceID: BannerDevice.ID?
     @State private var dragStartMidY: CGFloat = 0
@@ -274,63 +276,89 @@ struct AdvancedSettingsView: View {
 
     private var exportSection: some View {
         Section {
+            Picker("Format", selection: $exportFormat) {
+                ForEach(ExportFormat.allCases) { format in
+                    Text(format.displayName).tag(format)
+                }
+            }
+
             Picker("Size", selection: $gifSize) {
                 ForEach(GIFSize.allCases) { size in
                     Text("\(size.displayName) (\(Int(size.pixels)) px)").tag(size)
                 }
             }
 
-            if let gifProgress {
+            if let exportProgress {
                 HStack {
-                    ProgressView(value: gifProgress)
-                    Button("Cancel") { gifTask?.cancel() }
+                    ProgressView(value: exportProgress)
+                    Button("Cancel") { exportTask?.cancel() }
                 }
             } else {
                 Button {
-                    exportGIF()
+                    export()
                 } label: {
-                    Label("Export as GIF…", systemImage: "square.and.arrow.up")
+                    Label("Export as \(exportFormat.displayName)…", systemImage: "square.and.arrow.up")
                 }
                 .disabled(AppRouter.shared.currentScene == nil)
             }
         } header: {
             Text("Export")
         } footer: {
-            descriptionText(AppRouter.shared.currentScene == nil
-                ? "Type something first. Export as GIF saves the text as an animated picture you can send or post."
-                : "Saves the text as it shows now, with its background, effects and movement, as an animated GIF that loops. Moving text makes one full trip across. A Mirror background is saved as a still picture.")
+            descriptionText(exportDescription)
         }
-        .alert("The GIF couldn't be made.", isPresented: $isGIFFailed) {
+        .alert(Text("The \(failedFormat?.displayName ?? "file") couldn't be made."),
+               isPresented: Binding(get: { failedFormat != nil }, set: { if !$0 { failedFormat = nil } })) {
             Button("OK", role: .cancel) {}
         }
         #if os(macOS)
         .fileExporter(
-            isPresented: Binding(get: { gifResult != nil }, set: { if !$0 { gifResult = nil } }),
-            document: gifResult.map { GIFDocument(data: $0.data) },
-            contentType: .gif,
-            defaultFilename: gifResult?.name ?? "TextFullScreen"
-        ) { _ in gifResult = nil }
+            isPresented: Binding(get: { exportResult != nil }, set: { if !$0 { exportResult = nil } }),
+            document: exportResult.map { ExportDocument(data: $0.data) },
+            contentType: exportResult?.type ?? .gif,
+            defaultFilename: exportResult?.name ?? "TextFullScreen"
+        ) { _ in exportResult = nil }
         #endif
     }
 
-    private func exportGIF() {
+    private var exportDescription: String {
+        guard AppRouter.shared.currentScene != nil else {
+            return "Type something first. Export saves the text as a picture you can send or post."
+        }
+        switch exportFormat {
+        case .gif:
+            return "Saves the text as it shows now, with its background, effects and movement, as an animated GIF that loops. Moving text makes one full trip across. A Mirror background is saved as a still picture."
+        case .png, .jpeg:
+            return "Saves the text as it shows now, with its background and effects, as a still picture. Moving text is saved standing still, filling the screen. \(exportFormat == .png ? "PNG keeps every detail sharp." : "JPEG makes a smaller file.")"
+        case .svg:
+            return "Saves the text as shapes that stay sharp at any size, for design apps and the web. Moving text is saved standing still and animations are left out. Emoji and photos are kept as pictures inside it."
+        }
+    }
+
+    private func export() {
         guard let scene = AppRouter.shared.currentScene else { return }
         let background = settings.activeBackground
         let pageColor: Color = scene.pageIsDark ? .black : .white
         var screen = AppRouter.shared.displaySize
         if screen.width < 1 || screen.height < 1 { screen = CGSize(width: 1280, height: 800) }
         let size = gifSize
-        gifProgress = 0
-        gifTask = Task {
-            let result = await GIFMaker.make(scene: scene, background: background, pageColor: pageColor,
-                                             screen: screen, size: size) { gifProgress = $0 }
-            gifProgress = nil
+        let format = exportFormat
+        exportProgress = 0
+        exportTask = Task {
+            let result: GIFMaker.Result?
+            if let still = format.still {
+                result = await StillImageMaker.make(scene: scene, background: background, pageColor: pageColor,
+                                                    screen: screen, size: size, format: still)
+            } else {
+                result = await GIFMaker.make(scene: scene, background: background, pageColor: pageColor,
+                                             screen: screen, size: size) { exportProgress = $0 }
+            }
+            exportProgress = nil
             if Task.isCancelled { return }
-            guard let result else { isGIFFailed = true; return }
+            guard let result else { failedFormat = format; return }
             #if os(macOS)
-            gifResult = result
+            exportResult = result
             #elseif os(iOS)
-            presentGIFShareSheet(result) {}
+            presentExportShareSheet(result) {}
             #endif
         }
     }

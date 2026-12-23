@@ -44,6 +44,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .settingsFileInbox() // A file AirDropped while the sheet is open
         #endif
     }
 }
@@ -588,6 +589,7 @@ struct SavedSettingsView: View {
     var body: some View {
         Form {
             SavedSettingsSection()
+            ShareSettingsSection()
         }
         .formStyle(.grouped)
         .appAppearance(settings.appScheme)

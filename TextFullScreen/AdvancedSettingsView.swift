@@ -52,6 +52,10 @@ struct AdvancedSettingsView: View {
             joinDevicesSection
 
             shortcutsSection
+
+            #if os(iOS) && canImport(WatchConnectivity)
+            if WatchSync.isSupported { WatchSettingsSection() }
+            #endif
         }
         .formStyle(.grouped)
         .appAppearance(settings.appScheme)

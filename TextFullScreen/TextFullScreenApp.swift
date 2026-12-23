@@ -7,6 +7,13 @@ struct TextFullScreenApp: App {
     @UIApplicationDelegateAdaptor(QuickActionsAppDelegate.self) private var quickActionsDelegate
     #endif
 
+    init() {
+        #if os(iOS) && canImport(WatchConnectivity)
+        // Keeps the Apple Watch app's look in step with the settings here
+        WatchSync.shared.activate()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

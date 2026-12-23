@@ -58,6 +58,10 @@ struct AdvancedSettingsView: View {
             #if os(iOS) && canImport(WatchConnectivity)
             if WatchSync.isSupported { WatchSettingsSection() }
             #endif
+
+            #if os(macOS)
+            AgentSettingsSection()
+            #endif
         }
         .formStyle(.grouped)
         .appAppearance(settings.appScheme)

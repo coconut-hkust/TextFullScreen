@@ -14,20 +14,31 @@ struct TextFullScreenApp: App {
         #endif
     }
 
+    #if os(macOS)
+    /// Takes textfullscreen:// links, so they don't each open a window.
+    @NSApplicationDelegateAdaptor(MacLinksAppDelegate.self) private var macLinksDelegate
+    #endif
+
     var body: some Scene {
         WindowGroup {
             ContentView()
                 // textfullscreen:// links, including the one the widget opens
                 .onOpenURL { url in
+                    // A .tfsettings file from Files, Finder or AirDrop
+                    if SettingsFileInbox.shared.open(url) { return }
+                    #if os(macOS)
+                    MacLinks.open(url) // only for a link that got past MacLinksAppDelegate
+                    #else
                     #if DEBUG
                     if DebugSettingsLink.apply(url) { return }
                     #endif
-                    // A .tfsettings file from Files, Finder or AirDrop
-                    if SettingsFileInbox.shared.open(url) { return }
                     if let action = AppRouter.action(for: url) { AppRouter.shared.pending = action }
+                    #endif
                 }
                 .settingsFileInbox()
                 #if os(macOS)
+                // And such a link goes to an open window, rather than opening a new one
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .onAppear {
                     // Optional: Set window to transparent or specific style if needed
                     // For standard app, default is fine.

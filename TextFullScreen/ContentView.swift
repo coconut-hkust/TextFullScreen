@@ -339,6 +339,7 @@ struct ContentView: View {
         .onChange(of: AppRouter.shared.pending, initial: true) { _, action in perform(action) }
         // Putting the text box away shows the text: kept for Spotlight and Siri to offer again
         .onChange(of: isInputVisible) { _, isVisible in if !isVisible { RecentTexts.record(text) } }
+        .onChange(of: isInputVisible, initial: true) { _, shown in AppRouter.shared.isTextBoxShown = shown }
         // Kept for Show Last Text
         .onChange(of: text) { _, newText in
             if !newText.isEmpty {
@@ -664,6 +665,9 @@ struct ContentView: View {
                 text = replacement
             case .showFromLink(let shown):
                 linkText = shown
+            case .hideTextBox:
+                isInputVisible = false
+                isFocused = false
             }
         }
     }

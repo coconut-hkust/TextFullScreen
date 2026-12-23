@@ -42,7 +42,7 @@ textfullscreen [--json] [--timeout <seconds>] <command> [options]
 | `slots` | Lists the saved settings slots. |
 | `slots load <1-3>` | Loads a slot. |
 | `slots save <1-3> [--with-text]` | Saves the current settings into a slot, replacing what was there. |
-| `export [-o <path>] [--size small\|medium\|large] [--format gif\|png\|jpeg\|svg]` | Saves what's shown as an animated GIF or a still picture. Without `--format`, the path's ending decides. The default is `./TextFullScreen.gif`. An existing file is replaced. |
+| `export [-o <path>] [--size small\|medium\|large] [--format gif\|png\|jpeg\|svg]` | Saves what's shown. Text that moves, blinks or is animated can only be saved as a GIF, and still text only as PNG, JPEG or SVG. Without `--format`, the path's ending decides. The default is `./TextFullScreen.gif` for moving text and `./TextFullScreen.png` for still text. An existing file is replaced. |
 | `pair` | Asks the app to allow the tool. |
 | `mcp` | Runs the MCP server. |
 | `help [style]` | Help, or the list of style options. |
@@ -88,7 +88,7 @@ textfullscreen show "On air" --fullscreen --blink blink
 date +%H:%M | textfullscreen show
 textfullscreen style --moving on --direction left --speed 1.5
 textfullscreen --json status
-textfullscreen export -o ~/Desktop/hello.gif --size large
+textfullscreen export -o ~/Desktop/hello.png --size large
 textfullscreen export -o ~/Desktop/hello.svg
 ```
 

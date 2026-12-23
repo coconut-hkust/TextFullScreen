@@ -279,6 +279,8 @@ nonisolated struct AgentResponse: Codable, Sendable {
     var slots: [AgentSlot]? = nil
     /// Export: the finished file.
     var exportData: Data? = nil
+    /// Export: the format it was made in, as the app picks one when the command names none.
+    var format: AgentExportFormat? = nil
     /// Pairing: the token to send with commands from now on.
     var token: String? = nil
 }

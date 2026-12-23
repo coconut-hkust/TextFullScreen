@@ -222,7 +222,13 @@ enum AgentBridge {
         let size = command.size.flatMap { GIFSize(rawValue: $0.rawValue) } ?? .medium
         var screen = AppRouter.shared.displaySize
         if screen.width < 1 || screen.height < 1 { screen = CGSize(width: 1280, height: 800) }
-        let format = command.format ?? .gif
+        // The same choice as on the Export page: GIF for what moves, still pictures for what doesn't
+        let format = command.format ?? (scene.isAnimated ? .gif : .png)
+        guard (format == .gif) == scene.isAnimated else {
+            return AgentResponse(id: id, ok: false, error: scene.isAnimated
+                ? "The text is moving or animated, so it can only be exported as a GIF."
+                : "The text is still, so it can be exported as PNG, JPEG or SVG, not as a GIF.")
+        }
         let pageColor: Color = scene.pageIsDark ? .black : .white
         let result: GIFMaker.Result? = if let still = StillImageFormat(rawValue: format.rawValue) {
             await StillImageMaker.make(scene: scene, background: settings.activeBackground, pageColor: pageColor,
@@ -232,7 +238,7 @@ enum AgentBridge {
                                 screen: screen, size: size) { _ in }
         }
         guard let result else { return AgentResponse(id: id, ok: false, error: "The picture couldn't be made.") }
-        return AgentResponse(id: id, ok: true, message: "Made the picture.", exportData: result.data)
+        return AgentResponse(id: id, ok: true, message: "Made the picture.", exportData: result.data, format: format)
     }
 
     // MARK: Window

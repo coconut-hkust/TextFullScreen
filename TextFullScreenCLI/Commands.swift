@@ -138,7 +138,7 @@ enum CommandLineReader {
             }
         case "export":
             let args = try Arguments(arguments, valued: ["format", "size", "output", "o"], switches: [])
-            guard args.words.isEmpty else { throw UsageError("export takes only options, e.g. -o hello.gif") }
+            guard args.words.isEmpty else { throw UsageError("export takes only options, e.g. -o hello.png") }
             let output = args.value("output") ?? args.value("o")
             let format = try exportFormat(named: args.value("format"), output: output)
             var size: AgentExportSize?
@@ -155,10 +155,11 @@ enum CommandLineReader {
     }
 }
 
-/// The format asked for by name, or else by the file's ending; GIF when neither says.
-func exportFormat(named name: String?, output: String?) throws -> AgentExportFormat {
+/// The format asked for by name, or else by the file's ending. Nil when neither says, so the app
+/// picks: GIF for text that moves or is animated, PNG for still text.
+func exportFormat(named name: String?, output: String?) throws -> AgentExportFormat? {
     let ending = output.map { URL(fileURLWithPath: $0).pathExtension } ?? ""
-    let wanted = name ?? (ending.isEmpty ? "gif" : ending)
+    guard let wanted = name ?? (ending.isEmpty ? nil : ending) else { return nil }
     guard let format = AgentExportFormat(name: wanted) else {
         throw UsageError("Export can make: \(AgentExportFormat.allCases.map(\.rawValue).joined(separator: ", ")) (not \"\(wanted)\").")
     }
@@ -210,7 +211,7 @@ enum Runner {
             return Outcome(ok: true, text: lines.joined(separator: "\n"), json: json)
         case .export:
             guard let data = response.exportData else { return .failure("TextFullScreen made no file.") }
-            let ext = (command.format ?? .gif).fileExtension
+            let ext = (response.format ?? command.format ?? .gif).fileExtension
             var destination = URL(fileURLWithPath: invocation.output ?? "TextFullScreen.\(ext)",
                                   relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
             if destination.hasDirectoryPath || (try? destination.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
@@ -279,8 +280,9 @@ enum Help {
       slots save <1-3> [--with-text]
                           Save the current settings into a slot, with the text if asked.
       export [-o <path>] [--size small|medium|large] [--format gif|png|jpeg|svg]
-                          Save what's shown as an animated GIF or a still picture. The format
-                          comes from the path's ending if not given (default ./TextFullScreen.gif).
+                          Save what's shown: a GIF if the text moves or is animated, or else a
+                          PNG, JPEG or SVG. The format comes from the path's ending if not given
+                          (default ./TextFullScreen.gif for moving text, .png for still text).
       pair                Ask the app to allow this tool. Done by itself the first time;
                           needed again after Reset Token in Settings.
       mcp                 Run a Model Context Protocol server on standard input and output.

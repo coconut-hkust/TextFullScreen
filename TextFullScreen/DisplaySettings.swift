@@ -156,6 +156,10 @@ struct DisplaySettings: nonisolated DynamicProperty {
                     strength: effectStrength, speed: effectSpeed)
     }
 
+    /// True when the text shown changes from frame to frame: it moves, its gradient flows, or it
+    /// blinks or is animated. The same as `TextScene.isAnimated`, for when nothing is typed.
+    var isAnimated: Bool { scrollEnabled || gradientMoves || effects.isAnimated }
+
     // MARK: Dropped text
 
     /// On: Markdown dropped onto the main window (a .md file, or text that reads as Markdown) is
@@ -515,8 +519,8 @@ struct DisplaySettings: nonisolated DynamicProperty {
         MirrorCamera.shared.zoom = 1
         #endif
 
-        // Choices kept by single pages: the GIF size and the color pad's tab and slider kind
-        for key in ["gifSize", "colorPadTab", "colorPadSliderMode"] {
+        // Choices kept by single pages: Export's format and size, and the color pad's tab and slider kind
+        for key in ["exportFormat", "gifSize", "colorPadTab", "colorPadSliderMode"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         // And the texts shown, kept for Show Last Text and offered in Spotlight and Siri

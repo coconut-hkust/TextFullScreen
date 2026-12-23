@@ -85,10 +85,10 @@ enum MCPServer {
                                              includeText: args["includeText"] as? Bool ?? false))
         },
         Tool(name: "export_image", title: "Export a picture",
-             description: "Saves what's shown now, with its background, effects and movement, at the given path on this Mac: an animated GIF, or a still PNG, JPEG or SVG (real vector shapes, without animations). Returns the saved path.",
+             description: "Saves what's shown now, with its background, effects and movement, at the given path on this Mac. Text that moves, blinks or is animated can only be saved as a GIF; still text only as PNG, JPEG or SVG (real vector shapes). Returns the saved path.",
              properties: [
-                "path": ["type": "string", "minLength": 1, "description": "Absolute path of the file to write, e.g. /Users/me/Desktop/hello.gif. An existing file is replaced."],
-                "format": ["type": "string", "enum": AgentExportFormat.allCases.map(\.rawValue), "description": "The picture format. Default: from the path's ending, or gif if it has none."],
+                "path": ["type": "string", "minLength": 1, "description": "Absolute path of the file to write, e.g. /Users/me/Desktop/hello.png. An existing file is replaced."],
+                "format": ["type": "string", "enum": AgentExportFormat.allCases.map(\.rawValue), "description": "The picture format. Default: from the path's ending, or if it has none, gif for moving or animated text and png for still text."],
                 "size": ["type": "string", "enum": AgentExportSize.allCases.map(\.rawValue), "description": "Long side: small 480 px, medium 720 px, large 1080 px. Default medium."],
              ],
              required: ["path"]) { args in

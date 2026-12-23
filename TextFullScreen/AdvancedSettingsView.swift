@@ -8,8 +8,8 @@ struct AdvancedSettingsView: View {
     private var settings = DisplaySettings()
     @State private var showsAllWallpapers = false
     @State private var isEffectPadShown = false
-    /// Export: the format and size last picked, and the file being made or saved.
-    @AppStorage("exportFormat") private var exportFormat: ExportFormat = .gif
+    /// Export: the still picture format and the size last picked, and the file being made or saved.
+    @AppStorage("exportFormat") private var stillFormat: StillImageFormat = .png
     @AppStorage("gifSize") private var gifSize: GIFSize = .medium
     @State private var exportProgress: Double?
     @State private var exportTask: Task<Void, Never>?
@@ -274,11 +274,20 @@ struct AdvancedSettingsView: View {
 
     // MARK: Export
 
+    /// GIF for text that moves or is animated, or else the still picture format picked.
+    private var exportFormat: ExportFormat {
+        AppRouter.shared.currentScene?.isAnimated ?? settings.isAnimated ? .gif : ExportFormat(stillFormat)
+    }
+
     private var exportSection: some View {
         Section {
-            Picker("Format", selection: $exportFormat) {
-                ForEach(ExportFormat.allCases) { format in
-                    Text(format.displayName).tag(format)
+            if exportFormat == .gif {
+                LabeledContent("Format", value: exportFormat.displayName)
+            } else {
+                Picker("Format", selection: $stillFormat) {
+                    ForEach(StillImageFormat.allCases) { format in
+                        Text(format.displayName).tag(format)
+                    }
                 }
             }
 
@@ -326,11 +335,11 @@ struct AdvancedSettingsView: View {
         }
         switch exportFormat {
         case .gif:
-            return "Saves the text as it shows now, with its background, effects and movement, as an animated GIF that loops. Moving text makes one full trip across. A Mirror background is saved as a still picture."
+            return "Saves the text as it shows now, with its background, effects and movement, as an animated GIF that loops. Moving text makes one full trip across. Turn off moving, blinking and animations to save a still picture instead. A Mirror background is saved as a still picture."
         case .png, .jpeg:
-            return "Saves the text as it shows now, with its background and effects, as a still picture. Moving text is saved standing still, filling the screen. \(exportFormat == .png ? "PNG keeps every detail sharp." : "JPEG makes a smaller file.")"
+            return "Saves the text as it shows now, with its background and effects, as a still picture. \(exportFormat == .png ? "PNG keeps every detail sharp." : "JPEG makes a smaller file.")"
         case .svg:
-            return "Saves the text as shapes that stay sharp at any size, for design apps and the web. Moving text is saved standing still and animations are left out. Emoji and photos are kept as pictures inside it."
+            return "Saves the text as shapes that stay sharp at any size, for design apps and the web. Emoji and photos are kept as pictures inside it."
         }
     }
 

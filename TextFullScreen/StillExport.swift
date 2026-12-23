@@ -34,7 +34,7 @@ nonisolated enum StillImageFormat: String, CaseIterable, Identifiable, Sendable 
     }
 }
 
-/// What Export saves: an animated GIF or a still picture.
+/// What Export saves: an animated GIF when something moves, or else a still picture.
 nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Sendable {
     case gif, png, jpeg, svg
 
@@ -44,6 +44,14 @@ nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Sendable {
     var still: StillImageFormat? { StillImageFormat(rawValue: rawValue) }
 
     var displayName: String { still?.displayName ?? "GIF" }
+
+    init(_ still: StillImageFormat) {
+        switch still {
+        case .png: self = .png
+        case .jpeg: self = .jpeg
+        case .svg: self = .svg
+        }
+    }
 }
 
 /// Draws the current text, with its background and effects, as one still picture.

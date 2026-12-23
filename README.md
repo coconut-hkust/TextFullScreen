@@ -7,24 +7,10 @@ Runs on **iPhone, iPad and Mac** from one Xcode project.
 ## Features
 
 - **Fills the screen.** Text is sized by its drawn glyphs, so it uses as much of the screen as possible. A *Maximum size* setting (80–100%) leaves a margin.
-- **Moving.** Text can move across the screen like a banner instead of being fitted, with its own maximum size if you want one. With a gradient, the text can stay still while the gradient flows through it.
-- **Fonts.** Pick from Apple fonts, classic fonts or all installed fonts, and choose a weight.
-- **Colours and gradients.** The app has its own colour pad, a grid of saved colours, and gradient text with direction, style and repeat options.
-- **Wallpaper.** Put a photo, a plain colour or a gradient behind the text. Photos are cropped and zoomed to your screen's shape; colours and gradients can be saved as tiles and downloaded as screen-sized pictures.
-- **Drop or paste text.** Drag text or a text file from another app onto the window to show it. Markdown can be turned into plain text automatically. Wallpaper, dropped text and the features below live on the Advanced page of Settings.
-- **Text effects.** Glow, Neon, Shadow and Shadow Text, plus Blink and Flash (never faster than three flashes a second). They work on emoji too.
 - **Animations.** Pulse, Wave, Bounce, Shake, Reflection (a rippling mirror image) and Rainbow Trail (each word in its own color, with a trail shading into the next word's), on still or moving text.
-- **Mirror.** Use the camera as the wallpaper, like a mirror, and pinch to zoom. Camera access is only asked for when you choose it.
-- **Export.** Save the text with its background and effects: moving or animated text as a GIF that loops or an MP4 video (H.265 or H.264, up to 120 fps), still text as a PNG, JPEG or SVG. SVG text is real vector shapes, so it stays sharp at any size.
-- **iPhone Duo.** The layout follows whichever screen is in use. Stood half open, the text sits above the fold (iOS 27.1 or later).
 - **Join Devices.** Line up several iPhones, iPads and Macs to show one long banner, moving across all the screens in sync, with letters the same real size on each. No internet needed. Devices join by matching a 6-digit code or with a device name and password, and everything they send each other is encrypted.
-- **Shortcuts.** Open the app ready to type, or showing a message, from a Lock Screen or Control Center control, a widget, the app icon's menu, the Action button, Siri or Spotlight. In Spotlight, search for "Show Text", choose it and type your message.
-- **Sharp emoji.** Emoji are drawn with a vector emoji font (Twemoji), so they stay crisp at full-screen size. Switch it off in Settings for Apple's emoji.
-- **Dark Mode.** A black page with white text, following the system or set to Light or Dark in Settings.
-- **Command line and AI agents (Mac).** The `textfullscreen` command shows text, changes the look and exports pictures from Terminal, and its MCP server lets agents such as Claude Code do the same. The app asks you before a tool can control it. See [docs/CLI.md](docs/CLI.md), or install the [Claude Code plugin](plugins/textfullscreen/README.md).
-- **Saved settings.** Three slots store a full look (font, colours, sizes), plus a Default Settings row.
-- **Settings files.** Save your settings to a file. Keep it in iCloud Drive to use on your other devices, or share it by AirDrop. Passwords and device names are never included.
-- **Liquid Glass app icon.**
+
+There's plenty more to discover in the app. To control it from Terminal or an AI agent on the Mac, see [docs/CLI.md](docs/CLI.md) or the [Claude Code plugin](plugins/textfullscreen/README.md).
 
 ## Download for Mac
 

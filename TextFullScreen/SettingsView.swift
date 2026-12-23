@@ -767,7 +767,15 @@ struct SettingsButton<Label: View>: View {
 extension SettingsButton {
     /// The app's Settings window, once it has been opened.
     static var settingsWindow: NSWindow? {
-        NSApp.windows.first { $0.identifier?.rawValue.contains("Settings") == true }
+        NSApp.windows.first(where: \.isSettingsWindow)
+    }
+}
+
+extension NSWindow {
+    /// True for the window SwiftUI's `Settings` scene opens. Checked by its full name: the main
+    /// window's identifier lists the types of the views in it, some of which say "Settings" too.
+    var isSettingsWindow: Bool {
+        identifier?.rawValue.contains("com_apple_SwiftUI_Settings_window") == true
     }
 }
 

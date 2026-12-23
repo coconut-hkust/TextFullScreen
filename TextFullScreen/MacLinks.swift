@@ -92,8 +92,7 @@ enum MacLinks {
     /// The open main window, on any desktop or in the Dock (not Settings, not a panel).
     static var mainWindow: NSWindow? {
         let windows = NSApplication.shared.windows.filter { window in
-            window.canBecomeMain && !(window is NSPanel)
-                && !(window.identifier?.rawValue.localizedCaseInsensitiveContains("settings") ?? false)
+            window.canBecomeMain && !(window is NSPanel) && !window.isSettingsWindow
         }
         return windows.first(where: \.isVisible) ?? windows.first(where: \.isMiniaturized)
     }

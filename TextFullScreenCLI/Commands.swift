@@ -299,8 +299,9 @@ enum Help {
                           else a PNG, JPEG or SVG. The format comes from the path's ending if not given
                           (default ./TextFullScreen.gif for moving text, .png for still text).
                           --size is the pixels full screen fills (screen) if not given.
-                          --fps is 10, 15, 24, 30 (default) or 50 for GIF, also 60, 100 or 120 for
-                          MP4. --codec is for MP4 (default h265). --size isn't for SVG.
+                          --fps is 10, 15, 24, 30 or 50 (default) for GIF; or 24, 30, 50, 60, 100
+                          or 120 for MP4 (default: the fastest the screen can show).
+                          --codec is for MP4 (default h265). --size isn't for SVG.
       pair                Ask the app to allow this tool. Done by itself the first time;
                           needed again after Reset Token in Settings.
       mcp                 Run a Model Context Protocol server on standard input and output.

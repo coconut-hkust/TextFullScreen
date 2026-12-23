@@ -94,7 +94,20 @@ extension ExportCanvas {
 nonisolated enum ExportFrameRate: Int, CaseIterable, Identifiable, Sendable {
     case fps10 = 10, fps15 = 15, fps24 = 24, fps30 = 30, fps50 = 50, fps60 = 60, fps100 = 100, fps120 = 120
 
-    static let standard = ExportFrameRate.fps30
+    /// What a GIF has unless another rate is picked: the most it can show.
+    static let gifStandard = ExportFrameRate.fps50
+    /// What an MP4 has unless another rate is picked: the most this device's screen can show, such
+    /// as 60 on an iPhone 16e and 120 on an iPhone 16 Pro. In between, the next rate down.
+    @MainActor static var videoStandard: ExportFrameRate {
+        #if os(macOS)
+        let fastest = (NSApp.keyWindow?.screen ?? NSScreen.main)?.maximumFramesPerSecond ?? 60
+        #elseif os(iOS)
+        let fastest = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first?.maximumFramesPerSecond ?? 60
+        #else
+        let fastest = 60
+        #endif
+        return videoRates.last { $0.rawValue <= fastest } ?? .fps60
+    }
     /// 50 is the most GIFs can show: they time pictures in hundredths of a second, and viewers
     /// slow down anything shorter than two.
     static let gifRates = allCases.filter { $0.rawValue <= 50 }
@@ -281,7 +294,7 @@ enum GIFMaker {
         let period = effectPeriod(scene.effects) / max(scene.effects.speed, 0.01)
         if seconds == 0 {
             // Still text: a few seconds of the effect, or a single picture
-            guard period > 0 else { return (1 / Double(ExportFrameRate.standard.rawValue), 1) }
+            guard period > 0 else { return (1 / Double(ExportFrameRate.gifStandard.rawValue), 1) }
             seconds = period * max(1, (3 / period).rounded())
         }
         seconds = min(seconds, longestSeconds)

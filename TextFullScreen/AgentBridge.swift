@@ -229,7 +229,8 @@ enum AgentBridge {
                 ? "The text is moving or animated, so it can only be exported as a GIF or MP4."
                 : "The text is still, so it can be exported as PNG, JPEG or SVG, not as a GIF or MP4.")
         }
-        let frameRate = command.frameRate.flatMap { ExportFrameRate(rawValue: $0.rawValue) } ?? .standard
+        let frameRate = command.frameRate.flatMap { ExportFrameRate(rawValue: $0.rawValue) }
+            ?? (format == .mp4 ? .videoStandard : .gifStandard)
         guard format != .gif || ExportFrameRate.gifRates.contains(frameRate) else {
             return AgentResponse(id: id, ok: false, error: "GIFs can't show more than 50 pictures a second. Export an MP4 for \(frameRate.rawValue) fps.")
         }

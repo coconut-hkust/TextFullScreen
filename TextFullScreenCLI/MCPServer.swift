@@ -90,7 +90,7 @@ enum MCPServer {
                 "path": ["type": "string", "minLength": 1, "description": "Absolute path of the file to write, e.g. /Users/me/Desktop/hello.png. An existing file is replaced."],
                 "format": ["type": "string", "enum": AgentExportFormat.allCases.map(\.rawValue), "description": "The picture format. Default: from the path's ending, or if it has none, gif for moving or animated text and png for still text."],
                 "size": ["type": "string", "enum": AgentExportSize.allCases.map(\.rawValue), "description": "Long side: small 480 px, medium 720 px, large 1080 px, 2k 2560 px, 4k 3840 px; or screen, the exact pixels full screen fills, below the notch if there is one (the default). A long GIF above large can be very big. Not used for svg, which has no fixed size."],
-                "fps": ["type": "integer", "enum": AgentExportFrameRate.allCases.map(\.rawValue), "description": "GIF and MP4 only: pictures a second. Default 30. 60, 100 and 120 are for MP4 only."],
+                "fps": ["type": "integer", "enum": AgentExportFrameRate.allCases.map(\.rawValue), "description": "GIF and MP4 only: pictures a second. Default 50 for GIF, and the fastest the screen can show for MP4. 60, 100 and 120 are for MP4 only."],
                 "codec": ["type": "string", "enum": AgentVideoCodec.allCases.map(\.rawValue), "description": "MP4 only: h265 (default, smaller) or h264 (plays on more devices)."],
              ],
              required: ["path"]) { args in

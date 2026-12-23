@@ -42,7 +42,7 @@ textfullscreen [--json] [--timeout <seconds>] <command> [options]
 | `slots` | Lists the saved settings slots. |
 | `slots load <1-3>` | Loads a slot. |
 | `slots save <1-3> [--with-text]` | Saves the current settings into a slot, replacing what was there. |
-| `export [-o <path>] [--size small\|medium\|large\|screen\|2k\|4k] [--format gif\|mp4\|png\|jpeg\|svg] [--fps <number>] [--codec h265\|h264]` | Saves what's shown. Text that moves, blinks or is animated can only be saved as a GIF or MP4, and still text only as PNG, JPEG or SVG. Without `--format`, the path's ending decides. The default is `./TextFullScreen.gif` for moving text and `./TextFullScreen.png` for still text. `--fps` is `10`, `15`, `24`, `30` (the default) or `50` for a GIF, and also `60`, `100` or `120` for an MP4. `--codec` is for MP4: `h265` (the default, smaller files) or `h264` (plays on more devices). `--size` is the long side: 480, 720, 1080, 2560 or 3840 pixels, or with `screen` (the default) the exact pixels full screen fills (on a Mac with a notch, the area below it). A long GIF above `large` can be very big. `--size` makes no difference to an SVG, which stays sharp at any size. An existing file is replaced. |
+| `export [-o <path>] [--size small\|medium\|large\|screen\|2k\|4k] [--format gif\|mp4\|png\|jpeg\|svg] [--fps <number>] [--codec h265\|h264]` | Saves what's shown. Text that moves, blinks or is animated can only be saved as a GIF or MP4, and still text only as PNG, JPEG or SVG. Without `--format`, the path's ending decides. The default is `./TextFullScreen.gif` for moving text and `./TextFullScreen.png` for still text. `--fps` is `10`, `15`, `24`, `30` or `50` (the default) for a GIF, and `24`, `30`, `50`, `60`, `100` or `120` for an MP4, where the default is the fastest the screen can show. `--codec` is for MP4: `h265` (the default, smaller files) or `h264` (plays on more devices). `--size` is the long side: 480, 720, 1080, 2560 or 3840 pixels, or with `screen` (the default) the exact pixels full screen fills (on a Mac with a notch, the area below it). A long GIF above `large` can be very big. `--size` makes no difference to an SVG, which stays sharp at any size. An existing file is replaced. |
 | `pair` | Asks the app to allow the tool. |
 | `mcp` | Runs the MCP server. |
 | `help [style]` | Help, or the list of style options. |
@@ -90,7 +90,7 @@ textfullscreen style --moving on --direction left --speed 1.5
 textfullscreen --json status
 textfullscreen export -o ~/Desktop/hello.png --size large
 textfullscreen export -o ~/Desktop/hello.svg
-textfullscreen export -o ~/Desktop/hello.gif --fps 50
+textfullscreen export -o ~/Desktop/hello.gif --fps 30
 textfullscreen export -o ~/Desktop/hello.mp4 --fps 60 --codec h264
 ```
 

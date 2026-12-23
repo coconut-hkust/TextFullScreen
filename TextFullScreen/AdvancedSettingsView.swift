@@ -12,8 +12,9 @@ struct AdvancedSettingsView: View {
     @AppStorage("exportFormat") private var stillFormat: StillImageFormat = .png
     @AppStorage("movingExportFormat") private var movingFormat: ExportFormat = .gif
     @AppStorage("gifSize") private var gifSize: GIFSize = .standard
-    @AppStorage("gifFrameRate") private var gifFrameRate: ExportFrameRate = .standard
-    @AppStorage("videoFrameRate") private var videoFrameRate: ExportFrameRate = .standard
+    @AppStorage("gifFrameRate") private var gifFrameRate: ExportFrameRate = .gifStandard
+    /// Nil until one is picked, for the fastest this device's screen can show.
+    @AppStorage("videoFrameRate") private var videoFrameRate: ExportFrameRate?
     @AppStorage("videoCodec") private var videoCodec: VideoCodec = .standard
     @State private var exportProgress: Double?
     @State private var exportTask: Task<Void, Never>?
@@ -313,7 +314,8 @@ struct AdvancedSettingsView: View {
             if exportFormat == .gif {
                 frameRatePicker(ExportFrameRate.gifRates, selection: $gifFrameRate)
             } else if exportFormat == .mp4 {
-                frameRatePicker(ExportFrameRate.videoRates, selection: $videoFrameRate)
+                frameRatePicker(ExportFrameRate.videoRates,
+                                selection: Binding { videoFrameRate ?? .videoStandard } set: { videoFrameRate = $0 })
                 Picker("Codec", selection: $videoCodec) {
                     ForEach(VideoCodec.allCases) { codec in
                         Text(codec.displayName).tag(codec)
@@ -385,7 +387,7 @@ struct AdvancedSettingsView: View {
         if screen.width < 1 || screen.height < 1 { screen = CGSize(width: 1280, height: 800) }
         let size = gifSize
         let format = exportFormat
-        let frameRate = format == .mp4 ? videoFrameRate : gifFrameRate
+        let frameRate = format == .mp4 ? videoFrameRate ?? .videoStandard : gifFrameRate
         let codec = videoCodec
         exportProgress = 0
         exportTask = Task {

@@ -329,6 +329,7 @@ struct ContentView: View {
         }
         // Shortcuts, controls, widgets and textfullscreen:// links
         .onChange(of: AppRouter.shared.pending, initial: true) { _, action in perform(action) }
+        .onChange(of: isInputVisible, initial: true) { _, shown in AppRouter.shared.isTextBoxShown = shown }
         // Kept for Show Last Text
         .onChange(of: text) { _, newText in
             if !newText.isEmpty {
@@ -639,6 +640,9 @@ struct ContentView: View {
                 text = replacement
             case .showFromLink(let shown):
                 linkText = shown
+            case .hideTextBox:
+                isInputVisible = false
+                isFocused = false
             }
         }
     }

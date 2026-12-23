@@ -52,6 +52,10 @@ struct AdvancedSettingsView: View {
             joinDevicesSection
 
             shortcutsSection
+
+            #if os(macOS)
+            AgentSettingsSection()
+            #endif
         }
         .formStyle(.grouped)
         .appAppearance(settings.appScheme)

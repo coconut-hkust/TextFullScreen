@@ -24,6 +24,8 @@ final class AppRouter {
         /// Put this text in the text box, leaving the text box shown or hidden as it is
         /// (loading a saved slot that kept its text).
         case replaceText(String)
+        /// Put the text box away, leaving the text as it is (the command-line tool's `hide`).
+        case hideTextBox
     }
 
     var pending: Action?
@@ -33,6 +35,8 @@ final class AppRouter {
     var displaySize: CGSize = .zero
     /// The text in the main window's text box, kept with the settings when a slot is saved.
     var currentText = ""
+    /// Whether the main window's text box is shown, for the command-line tool's `status`.
+    var isTextBoxShown = true
     /// A short message the main window shows for a few seconds, e.g. that a slot's wallpaper is gone.
     var notice: String?
 

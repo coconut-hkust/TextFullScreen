@@ -7,17 +7,29 @@ struct TextFullScreenApp: App {
     @UIApplicationDelegateAdaptor(QuickActionsAppDelegate.self) private var quickActionsDelegate
     #endif
 
+    #if os(macOS)
+    /// Takes textfullscreen:// links, so they don't each open a window.
+    @NSApplicationDelegateAdaptor(MacLinksAppDelegate.self) private var macLinksDelegate
+    #endif
+
     var body: some Scene {
         WindowGroup {
             ContentView()
                 // textfullscreen:// links, including the one the widget opens
                 .onOpenURL { url in
+                    #if os(macOS)
+                    MacLinks.open(url) // only for a link that got past MacLinksAppDelegate
+                    return
+                    #else
                     #if DEBUG
                     if DebugSettingsLink.apply(url) { return }
                     #endif
                     if let action = AppRouter.action(for: url) { AppRouter.shared.pending = action }
+                    #endif
                 }
                 #if os(macOS)
+                // And such a link goes to an open window, rather than opening a new one
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .onAppear {
                     // Optional: Set window to transparent or specific style if needed
                     // For standard app, default is fine.

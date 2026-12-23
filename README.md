@@ -21,7 +21,7 @@ Runs on **iPhone, iPad and Mac** from one Xcode project.
 - **Shortcuts.** Open the app ready to type, or showing a message, from a Lock Screen or Control Center control, a widget, the app icon's menu, the Action button, Siri or Spotlight. In Spotlight, search for "Show Text", choose it and type your message.
 - **Sharp emoji.** Emoji are drawn with a vector emoji font (Twemoji), so they stay crisp at full-screen size. Switch it off in Settings for Apple's emoji.
 - **Dark Mode.** A black page with white text, following the system or set to Light or Dark in Settings.
-- **Command line and AI agents (Mac).** The `textfullscreen` command shows text, changes the look and exports pictures from Terminal, and its MCP server lets agents such as Claude Code do the same. The app asks you before a tool can control it. See [docs/CLI.md](docs/CLI.md).
+- **Command line and AI agents (Mac).** The `textfullscreen` command shows text, changes the look and exports pictures from Terminal, and its MCP server lets agents such as Claude Code do the same. The app asks you before a tool can control it. See [docs/CLI.md](docs/CLI.md), or install the [Claude Code plugin](plugins/textfullscreen/README.md).
 - **Saved settings.** Three slots store a full look (font, colours, sizes), plus a Default Settings row.
 - **Settings files.** Save your settings to a file. Keep it in iCloud Drive to use on your other devices, or share it by AirDrop. Passwords and device names are never included.
 - **Liquid Glass app icon.**

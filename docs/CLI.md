@@ -108,6 +108,15 @@ textfullscreen export -o ~/Desktop/hello.mp4 --fps 60 --codec h264
 
 ### Claude Code
 
+Install the [plugin](../plugins/textfullscreen/README.md). It finds the app by itself, and adds the `/textfullscreen:show` command:
+
+```
+/plugin marketplace add coconut-hkust/TextFullScreen
+/plugin install textfullscreen@textfullscreen
+```
+
+Or add just the server, without the plugin (use one or the other, not both):
+
 ```sh
 claude mcp add textfullscreen -- "/Applications/TextFullScreen.app/Contents/Helpers/textfullscreen" mcp
 ```

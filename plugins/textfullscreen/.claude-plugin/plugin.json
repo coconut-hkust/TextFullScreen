@@ -1,0 +1,11 @@
+{
+  "name": "textfullscreen",
+  "displayName": "TextFullScreen",
+  "version": "1.0.0",
+  "description": "Show text full screen on your Mac, change how it looks, and export it as a picture, GIF or video. Needs the TextFullScreen app, version 1.015 or later.",
+  "author": { "name": "coconut-hkust", "url": "https://github.com/coconut-hkust" },
+  "homepage": "https://github.com/coconut-hkust/TextFullScreen/blob/main/plugins/textfullscreen/README.md",
+  "repository": "https://github.com/coconut-hkust/TextFullScreen",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "keywords": ["macos", "text", "full-screen", "gif", "mcp"]
+}

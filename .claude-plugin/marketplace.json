@@ -1,0 +1,12 @@
+{
+  "name": "textfullscreen",
+  "description": "The Claude Code plugin for TextFullScreen, the app that shows text as big as the screen allows.",
+  "owner": { "name": "coconut-hkust", "url": "https://github.com/coconut-hkust" },
+  "plugins": [
+    {
+      "name": "textfullscreen",
+      "source": "./plugins/textfullscreen",
+      "description": "Show text full screen on your Mac, change how it looks, and export it as a picture, GIF or video."
+    }
+  ]
+}

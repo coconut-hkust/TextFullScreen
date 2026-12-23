@@ -15,8 +15,11 @@ struct TextFullScreenApp: App {
                     #if DEBUG
                     if DebugSettingsLink.apply(url) { return }
                     #endif
+                    // A .tfsettings file from Files, Finder or AirDrop
+                    if SettingsFileInbox.shared.open(url) { return }
                     if let action = AppRouter.action(for: url) { AppRouter.shared.pending = action }
                 }
+                .settingsFileInbox()
                 #if os(macOS)
                 .onAppear {
                     // Optional: Set window to transparent or specific style if needed

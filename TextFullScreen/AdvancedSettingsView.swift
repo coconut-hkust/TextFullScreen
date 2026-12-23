@@ -10,7 +10,9 @@ struct AdvancedSettingsView: View {
     @State private var isEffectPadShown = false
     /// Export: the still picture format and the size last picked, and the file being made or saved.
     @AppStorage("exportFormat") private var stillFormat: StillImageFormat = .png
-    @AppStorage("gifSize") private var gifSize: GIFSize = .medium
+    @AppStorage("gifSize") private var gifSize: GIFSize = .standard
+    @AppStorage("gifFrameRate") private var gifFrameRate: GIFFrameRate = .standard
+    @AppStorage("gifMotionBlur") private var gifMotionBlur = false
     @State private var exportProgress: Double?
     @State private var exportTask: Task<Void, Never>?
     @State private var exportResult: GIFMaker.Result?
@@ -291,10 +293,24 @@ struct AdvancedSettingsView: View {
                 }
             }
 
-            Picker("Size", selection: $gifSize) {
-                ForEach(GIFSize.allCases) { size in
-                    Text("\(size.displayName) (\(Int(size.pixels)) px)").tag(size)
+            if exportFormat == .svg {
+                // Shapes have no size in pixels
+                LabeledContent("Size", value: "Any size")
+            } else {
+                Picker("Size", selection: $gifSize) {
+                    ForEach(GIFSize.allCases) { size in
+                        Text(size.displayName).tag(size)
+                    }
                 }
+            }
+
+            if exportFormat == .gif {
+                Picker("Frame rate", selection: $gifFrameRate) {
+                    ForEach(GIFFrameRate.allCases) { rate in
+                        Text(rate.displayName).tag(rate)
+                    }
+                }
+                Toggle("Motion blur", isOn: $gifMotionBlur)
             }
 
             if let exportProgress {
@@ -335,7 +351,7 @@ struct AdvancedSettingsView: View {
         }
         switch exportFormat {
         case .gif:
-            return "Saves the text as it shows now, with its background, effects and movement, as an animated GIF that loops. Moving text makes one full trip across. Turn off moving, blinking and animations to save a still picture instead. A Mirror background is saved as a still picture."
+            return "Saves the text as it shows now, with its background, effects and movement, as an animated GIF that loops. Moving text makes one full trip across. A higher frame rate looks smoother but makes a bigger file. Motion blur softens what moves, like a camera, and takes longer to make.\(gifSize.isBig ? " At this size a GIF can be very big and take minutes." : "") Turn off moving, blinking and animations to save a still picture instead. A Mirror background is saved as a still picture."
         case .png, .jpeg:
             return "Saves the text as it shows now, with its background and effects, as a still picture. \(exportFormat == .png ? "PNG keeps every detail sharp." : "JPEG makes a smaller file.")"
         case .svg:
@@ -350,6 +366,7 @@ struct AdvancedSettingsView: View {
         var screen = AppRouter.shared.displaySize
         if screen.width < 1 || screen.height < 1 { screen = CGSize(width: 1280, height: 800) }
         let size = gifSize
+        let (frameRate, motionBlur) = (gifFrameRate, gifMotionBlur)
         let format = exportFormat
         exportProgress = 0
         exportTask = Task {
@@ -359,7 +376,8 @@ struct AdvancedSettingsView: View {
                                                     screen: screen, size: size, format: still)
             } else {
                 result = await GIFMaker.make(scene: scene, background: background, pageColor: pageColor,
-                                             screen: screen, size: size) { exportProgress = $0 }
+                                             screen: screen, size: size, frameRate: frameRate,
+                                             motionBlur: motionBlur) { exportProgress = $0 }
             }
             exportProgress = nil
             if Task.isCancelled { return }

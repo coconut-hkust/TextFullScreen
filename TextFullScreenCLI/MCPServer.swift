@@ -89,7 +89,9 @@ enum MCPServer {
              properties: [
                 "path": ["type": "string", "minLength": 1, "description": "Absolute path of the file to write, e.g. /Users/me/Desktop/hello.png. An existing file is replaced."],
                 "format": ["type": "string", "enum": AgentExportFormat.allCases.map(\.rawValue), "description": "The picture format. Default: from the path's ending, or if it has none, gif for moving or animated text and png for still text."],
-                "size": ["type": "string", "enum": AgentExportSize.allCases.map(\.rawValue), "description": "Long side: small 480 px, medium 720 px, large 1080 px. Default medium."],
+                "size": ["type": "string", "enum": AgentExportSize.allCases.map(\.rawValue), "description": "Long side: small 480 px, medium 720 px, large 1080 px, 2k 2560 px, 4k 3840 px; or screen, the exact pixels of the whole screen (the default). A GIF above large can take minutes and be very big. Not used for svg, which has no fixed size."],
+                "fps": ["type": "integer", "enum": AgentExportFrameRate.allCases.map(\.rawValue), "description": "GIF only: pictures a second. Default 30."],
+                "motionBlur": ["type": "boolean", "description": "GIF only: blur what moves, like a camera. Takes longer. Default false."],
              ],
              required: ["path"]) { args in
             guard let path = args["path"] as? String, !path.isEmpty else { throw UsageError("path is required.") }
@@ -97,10 +99,18 @@ enum MCPServer {
             let format = try exportFormat(named: args["format"] as? String, output: path)
             var size: AgentExportSize?
             if let name = args["size"] as? String {
-                guard let value = AgentExportSize(rawValue: name) else { throw UsageError("size must be small, medium or large.") }
+                guard let value = AgentExportSize(rawValue: name) else { throw UsageError("size must be one of \(AgentExportSize.list).") }
                 size = value
             }
-            return Invocation(command: AgentCommand(action: .export, format: format, size: size),
+            var frameRate: AgentExportFrameRate?
+            if let fps = args["fps"] {
+                guard let value = (fps as? Int).flatMap(AgentExportFrameRate.init) else {
+                    throw UsageError("fps must be one of \(AgentExportFrameRate.list).")
+                }
+                frameRate = value
+            }
+            return Invocation(command: AgentCommand(action: .export, format: format, size: size, frameRate: frameRate,
+                                                    motionBlur: args["motionBlur"] as? Bool),
                               output: (path as NSString).expandingTildeInPath)
         },
     ]

@@ -219,7 +219,7 @@ enum AgentBridge {
             return AgentResponse(id: id, ok: false, error: "Nothing is shown to export. Show some text first.")
         }
         let settings = DisplaySettings()
-        let size = command.size.flatMap { GIFSize(rawValue: $0.rawValue) } ?? .medium
+        let size = command.size.flatMap { GIFSize(rawValue: $0.rawValue) } ?? .standard
         var screen = AppRouter.shared.displaySize
         if screen.width < 1 || screen.height < 1 { screen = CGSize(width: 1280, height: 800) }
         // The same choice as on the Export page: GIF for what moves, still pictures for what doesn't
@@ -235,7 +235,9 @@ enum AgentBridge {
                                        screen: screen, size: size, format: still)
         } else {
             await GIFMaker.make(scene: scene, background: settings.activeBackground, pageColor: pageColor,
-                                screen: screen, size: size) { _ in }
+                                screen: screen, size: size,
+                                frameRate: command.frameRate.flatMap { GIFFrameRate(rawValue: $0.rawValue) } ?? .standard,
+                                motionBlur: command.motionBlur ?? false) { _ in }
         }
         guard let result else { return AgentResponse(id: id, ok: false, error: "The picture couldn't be made.") }
         return AgentResponse(id: id, ok: true, message: "Made the picture.", exportData: result.data, format: format)

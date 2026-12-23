@@ -7,18 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		7A5C0300000000000000C00C /* textfullscreen in Embed Command-Line Tool */ = {isa = PBXBuildFile; fileRef = 7A5C0300000000000000C001 /* textfullscreen */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		7A5C0100000000000000A00C /* TextFullScreenWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7A5C0100000000000000A001 /* TextFullScreenWidgets.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7A5C0300000000000000C00C /* textfullscreen in Embed Command-Line Tool */ = {isa = PBXBuildFile; fileRef = 7A5C0300000000000000C001 /* textfullscreen */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		7A5C0300000000000000C00E /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = F7D9F5802ED4308000E91C0F /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 7A5C0300000000000000C004;
-			remoteInfo = TextFullScreenCLI;
-		};
 		7A5C0100000000000000A00E /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = F7D9F5802ED4308000E91C0F /* Project object */;
@@ -26,20 +19,16 @@
 			remoteGlobalIDString = 7A5C0100000000000000A004;
 			remoteInfo = TextFullScreenWidgets;
 		};
+		7A5C0300000000000000C00E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F7D9F5802ED4308000E91C0F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A5C0300000000000000C004;
+			remoteInfo = TextFullScreenCLI;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		7A5C0300000000000000C00B /* Embed Command-Line Tool */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "$(CLI_EMBED_PATH)";
-			dstSubfolderSpec = 1;
-			files = (
-				7A5C0300000000000000C00C /* textfullscreen in Embed Command-Line Tool */,
-			);
-			name = "Embed Command-Line Tool";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		7A5C0100000000000000A00B /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -51,25 +40,26 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A5C0300000000000000C00B /* Embed Command-Line Tool */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CLI_EMBED_PATH)";
+			dstSubfolderSpec = 1;
+			files = (
+				7A5C0300000000000000C00C /* textfullscreen in Embed Command-Line Tool */,
+			);
+			name = "Embed Command-Line Tool";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		7A5C0300000000000000C001 /* textfullscreen */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = textfullscreen; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A5C0100000000000000A001 /* TextFullScreenWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TextFullScreenWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A5C0300000000000000C001 /* textfullscreen */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = textfullscreen; sourceTree = BUILT_PRODUCTS_DIR; };
 		F7D9F5882ED4308000E91C0F /* TextFullScreen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TextFullScreen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		7A5C0300000000000000C002 /* TextFullScreenCLI */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = TextFullScreenCLI;
-			sourceTree = "<group>";
-		};
-		7A5C0300000000000000C003 /* AgentShared */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = AgentShared;
-			sourceTree = "<group>";
-		};
 		7A5C0100000000000000A002 /* TextFullScreenWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = TextFullScreenWidgets;
@@ -80,6 +70,16 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		7A5C0300000000000000C002 /* TextFullScreenCLI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TextFullScreenCLI;
+			sourceTree = "<group>";
+		};
+		7A5C0300000000000000C003 /* AgentShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AgentShared;
+			sourceTree = "<group>";
+		};
 		F7D9F58A2ED4308000E91C0F /* TextFullScreen */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = TextFullScreen;
@@ -88,14 +88,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		7A5C0300000000000000C006 /* Frameworks */ = {
+		7A5C0100000000000000A006 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7A5C0100000000000000A006 /* Frameworks */ = {
+		7A5C0300000000000000C006 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -137,28 +137,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		7A5C0300000000000000C004 /* TextFullScreenCLI */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 7A5C0300000000000000C008 /* Build configuration list for PBXNativeTarget "TextFullScreenCLI" */;
-			buildPhases = (
-				7A5C0300000000000000C005 /* Sources */,
-				7A5C0300000000000000C006 /* Frameworks */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				7A5C0300000000000000C002 /* TextFullScreenCLI */,
-				7A5C0300000000000000C003 /* AgentShared */,
-			);
-			name = TextFullScreenCLI;
-			packageProductDependencies = (
-			);
-			productName = textfullscreen;
-			productReference = 7A5C0300000000000000C001 /* textfullscreen */;
-			productType = "com.apple.product-type.tool";
-		};
 		7A5C0100000000000000A004 /* TextFullScreenWidgets */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7A5C0100000000000000A008 /* Build configuration list for PBXNativeTarget "TextFullScreenWidgets" */;
@@ -182,6 +160,28 @@
 			productReference = 7A5C0100000000000000A001 /* TextFullScreenWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		7A5C0300000000000000C004 /* TextFullScreenCLI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A5C0300000000000000C008 /* Build configuration list for PBXNativeTarget "TextFullScreenCLI" */;
+			buildPhases = (
+				7A5C0300000000000000C005 /* Sources */,
+				7A5C0300000000000000C006 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7A5C0300000000000000C002 /* TextFullScreenCLI */,
+				7A5C0300000000000000C003 /* AgentShared */,
+			);
+			name = TextFullScreenCLI;
+			packageProductDependencies = (
+			);
+			productName = textfullscreen;
+			productReference = 7A5C0300000000000000C001 /* textfullscreen */;
+			productType = "com.apple.product-type.tool";
+		};
 		F7D9F5872ED4308000E91C0F /* TextFullScreen */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F7D9F5932ED4308100E91C0F /* Build configuration list for PBXNativeTarget "TextFullScreen" */;
@@ -200,8 +200,8 @@
 			);
 			fileSystemSynchronizedGroups = (
 				7A5C0100000000000000A003 /* Shared */,
-				F7D9F58A2ED4308000E91C0F /* TextFullScreen */,
 				7A5C0300000000000000C003 /* AgentShared */,
+				F7D9F58A2ED4308000E91C0F /* TextFullScreen */,
 			);
 			name = TextFullScreen;
 			packageProductDependencies = (
@@ -253,13 +253,6 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		7A5C0300000000000000C007 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		7A5C0100000000000000A007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -277,14 +270,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		7A5C0300000000000000C005 /* Sources */ = {
+		7A5C0100000000000000A005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7A5C0100000000000000A005 /* Sources */ = {
+		7A5C0300000000000000C005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -301,69 +294,23 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		7A5C0300000000000000C00D /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			platformFilters = (macos, );
-			target = 7A5C0300000000000000C004 /* TextFullScreenCLI */;
-			targetProxy = 7A5C0300000000000000C00E /* PBXContainerItemProxy */;
-		};
 		7A5C0100000000000000A00D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			platformFilter = ios;
 			target = 7A5C0100000000000000A004 /* TextFullScreenWidgets */;
 			targetProxy = 7A5C0100000000000000A00E /* PBXContainerItemProxy */;
 		};
+		7A5C0300000000000000C00D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				macos,
+			);
+			target = 7A5C0300000000000000C004 /* TextFullScreenCLI */;
+			targetProxy = 7A5C0300000000000000C00E /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		7A5C0300000000000000C009 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 15;
-				DEVELOPMENT_TEAM = VS45KW79QU;
-				ENABLE_HARDENED_RUNTIME = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 1.015;
-				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen.cli;
-				PRODUCT_MODULE_NAME = TextFullScreenCLI;
-				PRODUCT_NAME = textfullscreen;
-				SDKROOT = macosx;
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-			};
-			name = Debug;
-		};
-		7A5C0300000000000000C00A /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 15;
-				DEVELOPMENT_TEAM = VS45KW79QU;
-				ENABLE_HARDENED_RUNTIME = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.1;
-				MARKETING_VERSION = 1.015;
-				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen.cli;
-				PRODUCT_MODULE_NAME = TextFullScreenCLI;
-				PRODUCT_NAME = textfullscreen;
-				SDKROOT = macosx;
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-			};
-			name = Release;
-		};
 		7A5C0100000000000000A009 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -429,6 +376,54 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		7A5C0300000000000000C009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				DEVELOPMENT_TEAM = VS45KW79QU;
+				ENABLE_HARDENED_RUNTIME = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.1;
+				MARKETING_VERSION = 1.015;
+				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen.cli;
+				PRODUCT_MODULE_NAME = TextFullScreenCLI;
+				PRODUCT_NAME = textfullscreen;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		7A5C0300000000000000C00A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				DEVELOPMENT_TEAM = VS45KW79QU;
+				ENABLE_HARDENED_RUNTIME = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.1;
+				MARKETING_VERSION = 1.015;
+				PRODUCT_BUNDLE_IDENTIFIER = fatpiggy121.TextFullScreen.cli;
+				PRODUCT_MODULE_NAME = TextFullScreenCLI;
+				PRODUCT_NAME = textfullscreen;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
 		};
@@ -659,20 +654,20 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		7A5C0300000000000000C008 /* Build configuration list for PBXNativeTarget "TextFullScreenCLI" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				7A5C0300000000000000C009 /* Debug */,
-				7A5C0300000000000000C00A /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		7A5C0100000000000000A008 /* Build configuration list for PBXNativeTarget "TextFullScreenWidgets" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				7A5C0100000000000000A009 /* Debug */,
 				7A5C0100000000000000A00A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A5C0300000000000000C008 /* Build configuration list for PBXNativeTarget "TextFullScreenCLI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A5C0300000000000000C009 /* Debug */,
+				7A5C0300000000000000C00A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

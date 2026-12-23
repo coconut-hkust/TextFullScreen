@@ -42,13 +42,13 @@ textfullscreen [--json] [--timeout <seconds>] <command> [options]
 | `slots` | Lists the saved settings slots. |
 | `slots load <1-3>` | Loads a slot. |
 | `slots save <1-3> [--with-text]` | Saves the current settings into a slot, replacing what was there. |
-| `export [-o <path>] [--size small\|medium\|large] [--format gif\|png\|jpeg\|svg]` | Saves what's shown. Text that moves, blinks or is animated can only be saved as a GIF, and still text only as PNG, JPEG or SVG. Without `--format`, the path's ending decides. The default is `./TextFullScreen.gif` for moving text and `./TextFullScreen.png` for still text. An existing file is replaced. |
+| `export [-o <path>] [--size small\|medium\|large\|screen\|2k\|4k] [--format gif\|png\|jpeg\|svg] [--fps 10\|15\|24\|30\|50] [--motion-blur]` | Saves what's shown. Text that moves, blinks or is animated can only be saved as a GIF, and still text only as PNG, JPEG or SVG. Without `--format`, the path's ending decides. The default is `./TextFullScreen.gif` for moving text and `./TextFullScreen.png` for still text. `--fps` (30 by default) and `--motion-blur` are for GIFs. `--size` is the long side: 480, 720, 1080, 2560 or 3840 pixels, or with `screen` (the default) the exact pixels of the whole screen. A GIF above `large` can take minutes and be very big. `--size` makes no difference to an SVG, which stays sharp at any size. An existing file is replaced. |
 | `pair` | Asks the app to allow the tool. |
 | `mcp` | Runs the MCP server. |
 | `help [style]` | Help, or the list of style options. |
 | `--version` | The version of the app the tool belongs to. |
 
-`--json` prints the answer as JSON. `--timeout` sets how long to wait for the app: 10 seconds by default, or 120 for `export`. Both go before the command; `--json` may also go last. Put `--` before text that starts with a dash.
+`--json` prints the answer as JSON. `--timeout` sets how long to wait for the app: 10 seconds by default, or 120 for `export` (900 for blurred ones or those above `large`). Both go before the command; `--json` may also go last. Put `--` before text that starts with a dash.
 
 ### Style options
 
@@ -90,6 +90,7 @@ textfullscreen style --moving on --direction left --speed 1.5
 textfullscreen --json status
 textfullscreen export -o ~/Desktop/hello.png --size large
 textfullscreen export -o ~/Desktop/hello.svg
+textfullscreen export -o ~/Desktop/hello.gif --fps 50 --motion-blur
 ```
 
 ### Exit status

@@ -155,7 +155,7 @@ struct ExportedWallpaper: Identifiable {
 
     /// The screen's size in points and its pixels per point.
     @MainActor
-    private static var screen: (CGSize, CGFloat) {
+    static var screen: (CGSize, CGFloat) {
         #if os(macOS)
         if let screen = NSApp.keyWindow?.screen ?? NSScreen.main {
             return (screen.frame.size, screen.backingScaleFactor)

@@ -137,18 +137,26 @@ enum CommandLineReader {
                 throw UsageError("Unknown slots command \"\(other)\". Use list, load or save.")
             }
         case "export":
-            let args = try Arguments(arguments, valued: ["format", "size", "output", "o"], switches: [])
+            let args = try Arguments(arguments, valued: ["format", "size", "output", "o", "fps"], switches: ["motion-blur"])
             guard args.words.isEmpty else { throw UsageError("export takes only options, e.g. -o hello.png") }
             let output = args.value("output") ?? args.value("o")
             let format = try exportFormat(named: args.value("format"), output: output)
             var size: AgentExportSize?
             if let name = args.value("size") {
                 guard let value = AgentExportSize(rawValue: name.lowercased()) else {
-                    throw UsageError("--size must be small, medium or large.")
+                    throw UsageError("--size must be one of \(AgentExportSize.list).")
                 }
                 size = value
             }
-            return Invocation(command: AgentCommand(action: .export, format: format, size: size), output: output)
+            var frameRate: AgentExportFrameRate?
+            if let name = args.value("fps") {
+                guard let value = Int(name).flatMap(AgentExportFrameRate.init) else {
+                    throw UsageError("--fps must be one of \(AgentExportFrameRate.list).")
+                }
+                frameRate = value
+            }
+            return Invocation(command: AgentCommand(action: .export, format: format, size: size, frameRate: frameRate,
+                                                    motionBlur: args.has("motion-blur") ? true : nil), output: output)
         default:
             throw UsageError("Unknown command \"\(subcommand)\". See `textfullscreen help`.")
         }
@@ -187,8 +195,9 @@ enum Runner {
         let command = invocation.command
         if let error = command.style?.validationError() { return .failure(error) }
         var client = AppClient()
-        // A GIF of moving text takes a while to draw
-        client.timeout = timeout ?? (command.action == .export ? 120 : 10)
+        // A GIF of moving text takes a while to draw, and a big or blurred one longer
+        let isSlow = command.motionBlur == true || [nil, .screen, .twoK, .fourK].contains(command.size)
+        client.timeout = timeout ?? (command.action == .export ? (isSlow ? 900 : 120) : 10)
 
         let response: AgentResponse
         do {
@@ -279,10 +288,13 @@ enum Help {
       slots load <1-3>    Load a slot.
       slots save <1-3> [--with-text]
                           Save the current settings into a slot, with the text if asked.
-      export [-o <path>] [--size small|medium|large] [--format gif|png|jpeg|svg]
+      export [-o <path>] [--size small|medium|large|screen|2k|4k]
+             [--format gif|png|jpeg|svg] [--fps 10|15|24|30|50] [--motion-blur]
                           Save what's shown: a GIF if the text moves or is animated, or else a
                           PNG, JPEG or SVG. The format comes from the path's ending if not given
                           (default ./TextFullScreen.gif for moving text, .png for still text).
+                          --size is the whole screen's pixels (screen) if not given.
+                          --fps (default 30) and --motion-blur are for GIFs; --size isn't for SVG.
       pair                Ask the app to allow this tool. Done by itself the first time;
                           needed again after Reset Token in Settings.
       mcp                 Run a Model Context Protocol server on standard input and output.
@@ -291,7 +303,7 @@ enum Help {
 
     Options:
       --json              Print the answer as JSON.
-      --timeout <seconds> How long to wait for the app (default 10, export 120). Both options
+      --timeout <seconds> How long to wait for the app (default 10, export 120 or more). Both options
                           go before the command; --json may also go at its end.
 
     Exit status: 0 done, 1 the command was typed wrong, 2 the app failed or didn't answer.

@@ -160,8 +160,11 @@ nonisolated struct AgentCommand: Codable, Sendable {
     var slot: Int? = nil
     var includeText: Bool? = nil
     var format: AgentExportFormat? = nil
-    /// Export: small, medium or large.
+    /// Export: how big the picture is. Not used for SVG.
     var size: AgentExportSize? = nil
+    /// Export, GIF only: pictures a second, and whether what moves is blurred.
+    var frameRate: AgentExportFrameRate? = nil
+    var motionBlur: Bool? = nil
 }
 
 /// The picture formats Export can make.
@@ -178,9 +181,21 @@ nonisolated enum AgentExportFormat: String, Codable, Sendable, CaseIterable {
     var fileExtension: String { self == .jpeg ? "jpg" : rawValue }
 }
 
-/// How big an exported picture is on its long side, as in Settings ▸ Advanced ▸ Export.
+/// How big an exported picture is, as in Settings ▸ Advanced ▸ Export.
 nonisolated enum AgentExportSize: String, Codable, Sendable, CaseIterable {
     case small, medium, large
+    /// The whole screen, pixel for pixel.
+    case screen
+    case twoK = "2k", fourK = "4k"
+
+    static var list: String { allCases.map(\.rawValue).joined(separator: ", ") }
+}
+
+/// How many pictures a second an exported GIF shows, as in Settings ▸ Advanced ▸ Export.
+nonisolated enum AgentExportFrameRate: Int, Codable, Sendable, CaseIterable {
+    case fps10 = 10, fps15 = 15, fps24 = 24, fps30 = 30, fps50 = 50
+
+    static var list: String { allCases.map { "\($0.rawValue)" }.joined(separator: ", ") }
 }
 
 /// Settings to change. Every field is optional: only those given are changed. Names and values

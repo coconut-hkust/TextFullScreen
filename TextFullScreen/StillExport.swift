@@ -67,10 +67,11 @@ enum StillImageMaker {
     static let jpegQuality = 0.9
 
     /// Makes the picture. `screen` is the shape it's drawn at (the window or screen, in points).
-    /// Returns nil if it failed.
+    /// `size` is for PNG and JPEG: an SVG can be shown at any size, so its photos and emoji are
+    /// always kept as big as Large. Returns nil if it failed.
     static func make(scene: TextScene, background: WallpaperBackground?, pageColor: Color, screen: CGSize,
                      size: GIFSize, format: StillImageFormat) async -> GIFMaker.Result? {
-        guard let canvas = GIFMaker.canvasSize(screen: screen, size: size) else { return nil }
+        guard let canvas = ExportCanvas(area: screen, size: format == .svg ? .large : size) else { return nil }
         let backdrop = await GIFMaker.backdrop(for: background)
         let still = stillScene(scene, keepsAnimations: format != .svg)
         let data: Data?
@@ -81,7 +82,7 @@ enum StillImageMaker {
             data = encode(image, as: format)
         case .svg:
             let writer = SVGSceneWriter(scene: still, background: background, backdrop: backdrop,
-                                        pageColor: TextColor(pageColor), canvas: canvas)
+                                        pageColor: TextColor(pageColor), canvas: canvas.points)
             data = writer.document().data(using: .utf8)
         }
         guard let data else { return nil }

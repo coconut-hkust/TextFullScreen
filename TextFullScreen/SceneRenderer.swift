@@ -141,25 +141,25 @@ struct SceneRenderer {
 
     /// The color glow uses, or nil to glow in the letters' own colors. Dark plain text would glow
     /// dark, like a smudge, so it glows warm gold instead.
-    private var glowColor: TextColor? {
+    var glowColor: TextColor? {
         if let color = effects.color { return color }
         if scene.gradient != nil { return nil }
         return scene.color.luminance < 0.2 ? TextColor(hex: "#FFC83D") : nil
     }
 
     /// The color neon glows in, or nil to glow in the letters' own colors.
-    private var neonColor: TextColor? {
+    var neonColor: TextColor? {
         if let color = effects.color { return color }
         if scene.gradient != nil { return nil }
         return scene.color.luminance < 0.2 ? TextColor(hex: "#FF2D95") : nil
     }
 
-    private var shadowColor: TextColor {
+    var shadowColor: TextColor {
         if let color = effects.color { return color }
         return scene.pageIsDark ? TextColor(red: 1, green: 1, blue: 1, opacity: 0.35) : TextColor(red: 0, green: 0, blue: 0, opacity: 0.45)
     }
 
-    private var hardShadowColor: TextColor {
+    var hardShadowColor: TextColor {
         if let color = effects.color { return color }
         let base = scene.gradient?.colors.first ?? scene.color
         return base.luminance < 0.4 ? base.mixed(with: .white, by: 0.6) : base.mixed(with: .black, by: 0.55)

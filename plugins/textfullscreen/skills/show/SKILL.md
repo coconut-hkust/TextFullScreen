@@ -25,5 +25,5 @@ If the user gave a request with this command, it is: $ARGUMENTS
 ## If it doesn't work
 
 - **First use:** the app asks the user whether to allow the command-line tool, and the call waits up to a minute. Tell the user to choose Allow in TextFullScreen before you make the first call. Only the user should answer that question.
-- **The tools are missing:** the server couldn't start. The app must be on this Mac, version 1.015 or later. `/mcp` shows the server's state.
+- **The tools are missing:** the server runs only on the user's own Mac, in Claude Code or a Cowork session on that Mac, not in regular chats or cloud sessions. There, the app must be version 1.015 or later, and `/mcp` in Claude Code shows the server's state. Tell the user which of these applies.
 - **The app didn't answer:** ask the user to check Settings ▸ Advanced ▸ Allow command-line control.

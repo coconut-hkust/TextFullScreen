@@ -6,6 +6,9 @@
   "author": { "name": "coconut-hkust", "url": "https://github.com/coconut-hkust" },
   "homepage": "https://github.com/coconut-hkust/TextFullScreen/blob/main/plugins/textfullscreen/README.md",
   "repository": "https://github.com/coconut-hkust/TextFullScreen",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/coconut-hkust/TextFullScreen/blob/main/docs/CLI.md",
+  "supportUrl": "https://github.com/coconut-hkust/TextFullScreen/issues",
   "license": "PolyForm-Noncommercial-1.0.0",
   "keywords": ["macos", "text", "full-screen", "gif", "mcp"]
 }

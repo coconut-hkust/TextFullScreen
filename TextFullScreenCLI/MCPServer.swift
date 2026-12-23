@@ -15,6 +15,8 @@ enum MCPServer {
         var required: [String] = []
         var includesStyle = false
         var readOnly = false
+        /// Replaces or clears something that can't be brought back from here.
+        var destructive = false
         var makeInvocation: ([String: Any]) throws -> Invocation
     }
 
@@ -48,7 +50,8 @@ enum MCPServer {
             Invocation(command: AgentCommand(action: .hide))
         },
         Tool(name: "clear_text", title: "Clear the text",
-             description: "Empties the text box, so nothing is shown.") { _ in
+             description: "Empties the text box, so nothing is shown. This also forgets the last text.",
+             destructive: true) { _ in
             Invocation(command: AgentCommand(action: .clear))
         },
         Tool(name: "get_status", title: "Get status",
@@ -80,7 +83,7 @@ enum MCPServer {
                 "slot": ["type": "integer", "minimum": 1, "maximum": 3, "description": "The slot number, 1-3."],
                 "includeText": ["type": "boolean", "description": "Keep the current text in the slot too. Default false."],
              ],
-             required: ["slot"]) { args in
+             required: ["slot"], destructive: true) { args in
             Invocation(command: AgentCommand(action: .saveSlot, slot: try slotArgument(args),
                                              includeText: args["includeText"] as? Bool ?? false))
         },
@@ -93,7 +96,7 @@ enum MCPServer {
                 "fps": ["type": "integer", "enum": AgentExportFrameRate.allCases.map(\.rawValue), "description": "GIF and MP4 only: pictures a second. Default 50 for GIF, and the fastest the screen can show for MP4. 60, 100 and 120 are for MP4 only."],
                 "codec": ["type": "string", "enum": AgentVideoCodec.allCases.map(\.rawValue), "description": "MP4 only: h265 (default, smaller) or h264 (plays on more devices)."],
              ],
-             required: ["path"]) { args in
+             required: ["path"], destructive: true) { args in
             guard let path = args["path"] as? String, !path.isEmpty else { throw UsageError("path is required.") }
             guard path.hasPrefix("/") || path.hasPrefix("~") else { throw UsageError("path must be absolute.") }
             let format = try exportFormat(named: args["format"] as? String, output: path)
@@ -153,7 +156,7 @@ enum MCPServer {
                 "title": tool.title,
                 "description": tool.description,
                 "inputSchema": schema,
-                "annotations": ["readOnlyHint": tool.readOnly, "destructiveHint": false, "openWorldHint": false],
+                "annotations": ["readOnlyHint": tool.readOnly, "destructiveHint": tool.destructive, "openWorldHint": false],
             ]
         }
     }

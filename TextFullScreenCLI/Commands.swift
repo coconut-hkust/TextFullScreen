@@ -128,7 +128,7 @@ enum CommandLineReader {
             case "list", "ls":
                 return Invocation(command: AgentCommand(action: .listSlots))
             case let verb where verb == "load" || verb == "save":
-                guard args.words.count == 2, let slot = Int(args.words[1]) else {
+                guard args.words.count == 2, let slot = Int(args.words[1]), (1...3).contains(slot) else {
                     throw UsageError("Usage: textfullscreen slots \(verb) <1-3>")
                 }
                 return Invocation(command: AgentCommand(action: verb == "load" ? .loadSlot : .saveSlot,

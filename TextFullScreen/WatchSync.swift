@@ -59,7 +59,7 @@ final class WatchSync: NSObject {
         }
         let payload = WatchPayload(look: Self.currentLook(), text: trimmed)
         if session.isReachable {
-            session.sendMessage(payload.message, replyHandler: nil) { _ in
+            session.sendMessage(payload.message, replyHandler: nil) { @Sendable _ in
                 // Not delivered after all: queue it for when the watch app opens
                 Task { @MainActor in
                     WCSession.default.transferUserInfo(payload.message)

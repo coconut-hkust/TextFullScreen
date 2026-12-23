@@ -188,7 +188,7 @@ nonisolated enum AgentExportFormat: String, Codable, Sendable, CaseIterable {
 /// How big an exported picture is, as in Settings ▸ Advanced ▸ Export.
 nonisolated enum AgentExportSize: String, Codable, Sendable, CaseIterable {
     case small, medium, large
-    /// The whole screen, pixel for pixel.
+    /// What full screen fills, pixel for pixel: on a Mac with a notch, the area below it.
     case screen
     case twoK = "2k", fourK = "4k"
 

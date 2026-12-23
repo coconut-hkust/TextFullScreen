@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// How big an exported GIF, MP4, PNG or JPEG is.
 nonisolated enum GIFSize: String, CaseIterable, Identifiable, Sendable {
     case small, medium, large
-    /// The whole screen, pixel for pixel.
+    /// What a full-screen app or video fills, pixel for pixel (see `ExportCanvas.fullScreen`).
     case screen
     case twoK = "2k", fourK = "4k"
 
@@ -36,7 +36,7 @@ nonisolated enum GIFSize: String, CaseIterable, Identifiable, Sendable {
         case .fourK: "4K"
         }
         if let pixels { return "\(name) (\(Int(pixels)) px)" }
-        let (size, scale) = ExportedWallpaper.screen
+        let (size, scale) = ExportCanvas.fullScreen
         return "\(name) (\(Int((size.width * scale).rounded())) × \(Int((size.height * scale).rounded())) px)"
     }
 
@@ -52,14 +52,14 @@ nonisolated struct ExportCanvas {
     var height: Int { max(1, Int((points.height * scale).rounded())) }
 
     /// The shape of `area` (the window or screen, in points), `size` on its long side; or, for
-    /// Full Screen, the screen itself. Above Large the layout stays as big as Large's with more
+    /// Full Screen, all that full screen fills. Above Large the layout stays as big as Large's with more
     /// pixels to a point, so glows and shadows look the same. `isEven` keeps both sides an even
     /// number of pixels, as video needs.
     @MainActor init?(area: CGSize, size: GIFSize, isEven: Bool = false) {
         let step: CGFloat = isEven ? 2 : 1
         func whole(_ pixels: CGFloat) -> CGFloat { max(step, (pixels / step).rounded() * step) }
         guard let pixels = size.pixels else {
-            let (screen, scale) = ExportedWallpaper.screen
+            let (screen, scale) = Self.fullScreen
             self.scale = scale
             points = CGSize(width: whole(screen.width * scale) / scale, height: whole(screen.height * scale) / scale)
             return
@@ -68,6 +68,25 @@ nonisolated struct ExportCanvas {
         let long = max(area.width, area.height)
         scale = max(1, pixels / 1080)
         points = CGSize(width: whole(area.width * pixels / long) / scale, height: whole(area.height * pixels / long) / scale)
+    }
+}
+
+extension ExportCanvas {
+    /// The area full screen fills, in points, and its pixels per point. On a Mac with a notch,
+    /// full-screen apps and videos stay below the menu bar's strip, so a picture as tall as the
+    /// whole screen would be shrunk to fit, with black bars at its sides.
+    @MainActor static var fullScreen: (CGSize, CGFloat) {
+        let (size, scale) = ExportedWallpaper.screen
+        #if os(macOS)
+        if let screen = NSApp.keyWindow?.screen ?? NSScreen.main, screen.safeAreaInsets.top > 0 {
+            // The strip is the menu bar's, a point taller than the notch. An automatically hidden
+            // menu bar leaves no gap on the desktop, so its own height is asked for too.
+            let gap = screen.frame.maxY - screen.visibleFrame.maxY
+            let strip = max(screen.safeAreaInsets.top, gap, NSApp.mainMenu?.menuBarHeight ?? 0)
+            return (CGSize(width: size.width, height: size.height - strip), scale)
+        }
+        #endif
+        return (size, scale)
     }
 }
 

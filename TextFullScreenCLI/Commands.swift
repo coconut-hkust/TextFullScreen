@@ -298,7 +298,7 @@ enum Help {
                           Save what's shown: a GIF or MP4 if the text moves or is animated, or
                           else a PNG, JPEG or SVG. The format comes from the path's ending if not given
                           (default ./TextFullScreen.gif for moving text, .png for still text).
-                          --size is the whole screen's pixels (screen) if not given.
+                          --size is the pixels full screen fills (screen) if not given.
                           --fps is 10, 15, 24, 30 (default) or 50 for GIF, also 60, 100 or 120 for
                           MP4. --codec is for MP4 (default h265). --size isn't for SVG.
       pair                Ask the app to allow this tool. Done by itself the first time;

@@ -2,7 +2,7 @@
 
 Type a word or a few rows of text and the app shows it as big as your screen allows. It's useful as a sign, a message held up across a room, or a moving banner.
 
-Runs on **iPhone, iPad, Mac and Apple Watch** from one Xcode project.
+Runs on **iPhone, iPad and Mac** from one Xcode project.
 
 ## Features
 
@@ -16,7 +16,6 @@ Runs on **iPhone, iPad, Mac and Apple Watch** from one Xcode project.
 - **Animations.** Pulse, Wave, Bounce, Shake, Reflection (a rippling mirror image) and Rainbow Trail (each word in its own color, with a trail shading into the next word's), on still or moving text.
 - **Mirror.** Use the camera as the wallpaper, like a mirror, and pinch to zoom. Camera access is only asked for when you choose it.
 - **Export.** Save the text with its background and effects as an animated GIF that loops, or as a still PNG, JPEG or SVG. SVG text is real vector shapes, so it stays sharp at any size.
-- **Apple Watch.** Type, scribble, dictate or pick an emoji on the watch (or type on the iPhone when it offers), and it fills the watch's screen in the look set on your iPhone. *Send to Watch* on the iPhone's Advanced page sends the text you have there.
 - **iPhone Duo.** The layout follows whichever screen is in use. Stood half open, the text sits above the fold (iOS 27.1 or later).
 - **Join Devices.** Line up several iPhones, iPads and Macs to show one long banner, moving across all the screens in sync, with letters the same real size on each. No internet needed. Devices join by matching a 6-digit code or with a device name and password, and everything they send each other is encrypted.
 - **Shortcuts.** Open the app ready to type, or showing a message, from a Lock Screen or Control Center control, a widget, the app icon's menu, the Action button, Siri or Spotlight. In Spotlight, search for "Show Text", choose it and type your message.
@@ -43,13 +42,13 @@ On iPhone and iPad, the app isn't on the App Store yet. For now you can build it
 ## Requirements for building
 
 - Xcode 27.1 or later
-- iOS / iPadOS 26.1 or later, or macOS 26.1 or later. The Apple Watch app needs watchOS 26 or later
+- iOS / iPadOS 26.1 or later, or macOS 26.1 or later
 
 ## Building it yourself
 
 1. Clone the repo and open `TextFullScreen.xcodeproj` in Xcode.
 2. Select the **TextFullScreen** target and open **Signing & Capabilities**.
-3. Change **Team** to your own Apple ID or team, and change the **Bundle Identifier** to something unique, for example `com.yourname.TextFullScreen`. Do the same for the **TextFullScreenWidgets** and **TextFullScreenWatch** targets, keeping their endings (`.Widgets` and `.watchkitapp`), and set **WKCompanionAppBundleIdentifier** in the watch target's build settings to the app's new identifier.
+3. Change **Team** to your own Apple ID or team, and change the **Bundle Identifier** to something unique, for example `com.yourname.TextFullScreen`. Do the same for the **TextFullScreenWidgets** target, keeping its `.Widgets` ending.
 4. Pick a run destination (*My Mac*, a simulator, or your connected iPhone or iPad) and press **⌘R**.
 
 With a free Apple ID (Personal Team), apps on an iPhone or iPad stop working after 7 days and need to be run from Xcode again.

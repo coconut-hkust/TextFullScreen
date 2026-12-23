@@ -55,10 +55,6 @@ struct AdvancedSettingsView: View {
 
             shortcutsSection
 
-            #if os(iOS) && canImport(WatchConnectivity)
-            if WatchSync.isSupported { WatchSettingsSection() }
-            #endif
-
             #if os(macOS)
             AgentSettingsSection()
             #endif

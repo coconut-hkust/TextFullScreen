@@ -34,16 +34,24 @@ nonisolated enum StillImageFormat: String, CaseIterable, Identifiable, Sendable 
     }
 }
 
-/// What Export saves: an animated GIF when something moves, or else a still picture.
+/// What Export saves: an animated GIF or a video when something moves, or else a still picture.
 nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Sendable {
-    case gif, png, jpeg, svg
+    case gif, mp4, png, jpeg, svg
 
     var id: Self { self }
 
-    /// The still picture format, or nil for a GIF.
+    /// The still picture format, or nil for a GIF or video.
     var still: StillImageFormat? { StillImageFormat(rawValue: rawValue) }
+    /// The formats that show movement.
+    static let moving = allCases.filter { $0.still == nil }
 
-    var displayName: String { still?.displayName ?? "GIF" }
+    var displayName: String {
+        switch self {
+        case .gif: "GIF"
+        case .mp4: "MP4"
+        default: still?.displayName ?? ""
+        }
+    }
 
     init(_ still: StillImageFormat) {
         switch still {

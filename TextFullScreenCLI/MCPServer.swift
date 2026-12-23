@@ -85,13 +85,13 @@ enum MCPServer {
                                              includeText: args["includeText"] as? Bool ?? false))
         },
         Tool(name: "export_image", title: "Export a picture",
-             description: "Saves what's shown now, with its background, effects and movement, at the given path on this Mac. Text that moves, blinks or is animated can only be saved as a GIF; still text only as PNG, JPEG or SVG (real vector shapes). Returns the saved path.",
+             description: "Saves what's shown now, with its background, effects and movement, at the given path on this Mac. Text that moves, blinks or is animated can only be saved as a GIF or MP4; still text only as PNG, JPEG or SVG (real vector shapes). Returns the saved path.",
              properties: [
                 "path": ["type": "string", "minLength": 1, "description": "Absolute path of the file to write, e.g. /Users/me/Desktop/hello.png. An existing file is replaced."],
                 "format": ["type": "string", "enum": AgentExportFormat.allCases.map(\.rawValue), "description": "The picture format. Default: from the path's ending, or if it has none, gif for moving or animated text and png for still text."],
-                "size": ["type": "string", "enum": AgentExportSize.allCases.map(\.rawValue), "description": "Long side: small 480 px, medium 720 px, large 1080 px, 2k 2560 px, 4k 3840 px; or screen, the exact pixels of the whole screen (the default). A GIF above large can take minutes and be very big. Not used for svg, which has no fixed size."],
-                "fps": ["type": "integer", "enum": AgentExportFrameRate.allCases.map(\.rawValue), "description": "GIF only: pictures a second. Default 30."],
-                "motionBlur": ["type": "boolean", "description": "GIF only: blur what moves, like a camera. Takes longer. Default false."],
+                "size": ["type": "string", "enum": AgentExportSize.allCases.map(\.rawValue), "description": "Long side: small 480 px, medium 720 px, large 1080 px, 2k 2560 px, 4k 3840 px; or screen, the exact pixels of the whole screen (the default). A long GIF above large can be very big. Not used for svg, which has no fixed size."],
+                "fps": ["type": "integer", "enum": AgentExportFrameRate.allCases.map(\.rawValue), "description": "GIF and MP4 only: pictures a second. Default 30. 60, 100 and 120 are for MP4 only."],
+                "codec": ["type": "string", "enum": AgentVideoCodec.allCases.map(\.rawValue), "description": "MP4 only: h265 (default, smaller) or h264 (plays on more devices)."],
              ],
              required: ["path"]) { args in
             guard let path = args["path"] as? String, !path.isEmpty else { throw UsageError("path is required.") }
@@ -109,8 +109,13 @@ enum MCPServer {
                 }
                 frameRate = value
             }
+            var codec: AgentVideoCodec?
+            if let name = args["codec"] {
+                guard let value = (name as? String).flatMap(AgentVideoCodec.init(name:)) else { throw UsageError("codec must be h265 or h264.") }
+                codec = value
+            }
             return Invocation(command: AgentCommand(action: .export, format: format, size: size, frameRate: frameRate,
-                                                    motionBlur: args["motionBlur"] as? Bool),
+                                                    codec: codec),
                               output: (path as NSString).expandingTildeInPath)
         },
     ]

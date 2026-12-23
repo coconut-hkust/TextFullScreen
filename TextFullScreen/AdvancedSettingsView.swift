@@ -8,11 +8,13 @@ struct AdvancedSettingsView: View {
     private var settings = DisplaySettings()
     @State private var showsAllWallpapers = false
     @State private var isEffectPadShown = false
-    /// Export: the still picture format and the size last picked, and the file being made or saved.
+    /// Export: what was last picked for still and for moving text, and the file being made or saved.
     @AppStorage("exportFormat") private var stillFormat: StillImageFormat = .png
+    @AppStorage("movingExportFormat") private var movingFormat: ExportFormat = .gif
     @AppStorage("gifSize") private var gifSize: GIFSize = .standard
-    @AppStorage("gifFrameRate") private var gifFrameRate: GIFFrameRate = .standard
-    @AppStorage("gifMotionBlur") private var gifMotionBlur = false
+    @AppStorage("gifFrameRate") private var gifFrameRate: ExportFrameRate = .standard
+    @AppStorage("videoFrameRate") private var videoFrameRate: ExportFrameRate = .standard
+    @AppStorage("videoCodec") private var videoCodec: VideoCodec = .standard
     @State private var exportProgress: Double?
     @State private var exportTask: Task<Void, Never>?
     @State private var exportResult: GIFMaker.Result?
@@ -276,15 +278,19 @@ struct AdvancedSettingsView: View {
 
     // MARK: Export
 
-    /// GIF for text that moves or is animated, or else the still picture format picked.
+    /// The format picked: GIF or MP4 for text that moves or is animated, or else a still picture.
     private var exportFormat: ExportFormat {
-        AppRouter.shared.currentScene?.isAnimated ?? settings.isAnimated ? .gif : ExportFormat(stillFormat)
+        AppRouter.shared.currentScene?.isAnimated ?? settings.isAnimated ? movingFormat : ExportFormat(stillFormat)
     }
 
     private var exportSection: some View {
         Section {
-            if exportFormat == .gif {
-                LabeledContent("Format", value: exportFormat.displayName)
+            if exportFormat.still == nil {
+                Picker("Format", selection: $movingFormat) {
+                    ForEach(ExportFormat.moving) { format in
+                        Text(format.displayName).tag(format)
+                    }
+                }
             } else {
                 Picker("Format", selection: $stillFormat) {
                     ForEach(StillImageFormat.allCases) { format in
@@ -305,12 +311,14 @@ struct AdvancedSettingsView: View {
             }
 
             if exportFormat == .gif {
-                Picker("Frame rate", selection: $gifFrameRate) {
-                    ForEach(GIFFrameRate.allCases) { rate in
-                        Text(rate.displayName).tag(rate)
+                frameRatePicker(ExportFrameRate.gifRates, selection: $gifFrameRate)
+            } else if exportFormat == .mp4 {
+                frameRatePicker(ExportFrameRate.videoRates, selection: $videoFrameRate)
+                Picker("Codec", selection: $videoCodec) {
+                    ForEach(VideoCodec.allCases) { codec in
+                        Text(codec.displayName).tag(codec)
                     }
                 }
-                Toggle("Motion blur", isOn: $gifMotionBlur)
             }
 
             if let exportProgress {
@@ -345,13 +353,23 @@ struct AdvancedSettingsView: View {
         #endif
     }
 
+    private func frameRatePicker(_ rates: [ExportFrameRate], selection: Binding<ExportFrameRate>) -> some View {
+        Picker("Frame rate", selection: selection) {
+            ForEach(rates) { rate in
+                Text(rate.displayName).tag(rate)
+            }
+        }
+    }
+
     private var exportDescription: String {
         guard AppRouter.shared.currentScene != nil else {
             return "Type something first. Export saves the text as a picture you can send or post."
         }
         switch exportFormat {
         case .gif:
-            return "Saves the text as it shows now, with its background, effects and movement, as an animated GIF that loops. Moving text makes one full trip across. A higher frame rate looks smoother but makes a bigger file. Motion blur softens what moves, like a camera, and takes longer to make.\(gifSize.isBig ? " At this size a GIF can be very big and take minutes." : "") Turn off moving, blinking and animations to save a still picture instead. A Mirror background is saved as a still picture."
+            return "Saves the text as it shows now, with its background, effects and movement, as an animated GIF that loops. Moving text makes one full trip across. A higher frame rate looks smoother but makes a bigger file. MP4 can go above 50 fps.\(gifSize.isBig ? " At this size a GIF can be very big and take minutes." : "") Turn off moving, blinking and animations to save a still picture instead. A Mirror background is saved as a still picture."
+        case .mp4:
+            return "Saves the text as it shows now, with its background, effects and movement, as a video. Moving text makes one full trip across. A higher frame rate looks smoother on screens that can show it. H.265 makes smaller files, and H.264 plays on more devices. Turn off moving, blinking and animations to save a still picture instead. A Mirror background is saved as a still picture."
         case .png, .jpeg:
             return "Saves the text as it shows now, with its background and effects, as a still picture. \(exportFormat == .png ? "PNG keeps every detail sharp." : "JPEG makes a smaller file.")"
         case .svg:
@@ -366,18 +384,21 @@ struct AdvancedSettingsView: View {
         var screen = AppRouter.shared.displaySize
         if screen.width < 1 || screen.height < 1 { screen = CGSize(width: 1280, height: 800) }
         let size = gifSize
-        let (frameRate, motionBlur) = (gifFrameRate, gifMotionBlur)
         let format = exportFormat
+        let frameRate = format == .mp4 ? videoFrameRate : gifFrameRate
+        let codec = videoCodec
         exportProgress = 0
         exportTask = Task {
             let result: GIFMaker.Result?
             if let still = format.still {
                 result = await StillImageMaker.make(scene: scene, background: background, pageColor: pageColor,
                                                     screen: screen, size: size, format: still)
+            } else if format == .mp4 {
+                result = await VideoMaker.make(scene: scene, background: background, pageColor: pageColor, screen: screen,
+                                               size: size, frameRate: frameRate, codec: codec) { exportProgress = $0 }
             } else {
                 result = await GIFMaker.make(scene: scene, background: background, pageColor: pageColor,
-                                             screen: screen, size: size, frameRate: frameRate,
-                                             motionBlur: motionBlur) { exportProgress = $0 }
+                                             screen: screen, size: size, frameRate: frameRate) { exportProgress = $0 }
             }
             exportProgress = nil
             if Task.isCancelled { return }

@@ -1,9 +1,8 @@
 import SwiftUI
-import Accelerate
 import ImageIO
 import UniformTypeIdentifiers
 
-/// How big an exported GIF, PNG or JPEG is.
+/// How big an exported GIF, MP4, PNG or JPEG is.
 nonisolated enum GIFSize: String, CaseIterable, Identifiable, Sendable {
     case small, medium, large
     /// The whole screen, pixel for pixel.
@@ -54,46 +53,82 @@ nonisolated struct ExportCanvas {
 
     /// The shape of `area` (the window or screen, in points), `size` on its long side; or, for
     /// Full Screen, the screen itself. Above Large the layout stays as big as Large's with more
-    /// pixels to a point, so glows and shadows look the same.
-    @MainActor init?(area: CGSize, size: GIFSize) {
+    /// pixels to a point, so glows and shadows look the same. `isEven` keeps both sides an even
+    /// number of pixels, as video needs.
+    @MainActor init?(area: CGSize, size: GIFSize, isEven: Bool = false) {
+        let step: CGFloat = isEven ? 2 : 1
+        func whole(_ pixels: CGFloat) -> CGFloat { max(step, (pixels / step).rounded() * step) }
         guard let pixels = size.pixels else {
-            (points, scale) = ExportedWallpaper.screen
+            let (screen, scale) = ExportedWallpaper.screen
+            self.scale = scale
+            points = CGSize(width: whole(screen.width * scale) / scale, height: whole(screen.height * scale) / scale)
             return
         }
         guard area.width > 0, area.height > 0 else { return nil }
         let long = max(area.width, area.height)
         scale = max(1, pixels / 1080)
-        // Whole pixels, whatever the shape
-        points = CGSize(width: max(1, (area.width * pixels / long).rounded()) / scale,
-                        height: max(1, (area.height * pixels / long).rounded()) / scale)
+        points = CGSize(width: whole(area.width * pixels / long) / scale, height: whole(area.height * pixels / long) / scale)
     }
 }
 
-/// How many pictures a second an exported GIF shows. 50 is the most GIFs can: they time pictures
-/// in hundredths of a second, and viewers slow down anything shorter than two.
-nonisolated enum GIFFrameRate: Int, CaseIterable, Identifiable, Sendable {
-    case fps10 = 10, fps15 = 15, fps24 = 24, fps30 = 30, fps50 = 50
+/// How many pictures a second an exported GIF or MP4 shows.
+nonisolated enum ExportFrameRate: Int, CaseIterable, Identifiable, Sendable {
+    case fps10 = 10, fps15 = 15, fps24 = 24, fps30 = 30, fps50 = 50, fps60 = 60, fps100 = 100, fps120 = 120
 
-    static let standard = GIFFrameRate.fps30
+    static let standard = ExportFrameRate.fps30
+    /// 50 is the most GIFs can show: they time pictures in hundredths of a second, and viewers
+    /// slow down anything shorter than two.
+    static let gifRates = allCases.filter { $0.rawValue <= 50 }
+    static let videoRates = allCases.filter { $0.rawValue >= 24 }
 
     var id: Self { self }
     var displayName: String { "\(rawValue) fps" }
 
-    /// When picture `index` appears, in hundredths of a second. Rounding each time, rather than
-    /// each picture's length, keeps the average exact: 30 fps runs 3, 4, 3, 3, 4, 3…
+    /// When picture `index` of a GIF appears, in hundredths of a second. Rounding each time, rather
+    /// than each picture's length, keeps the average exact: 30 fps runs 3, 4, 3, 3, 4, 3…
     func hundredths(at index: Int) -> Int { Int((Double(index) * 100 / Double(rawValue)).rounded()) }
+}
+
+/// A scene ready to be drawn over time, for a GIF or a video that loops without a jump: one full
+/// trip across for moving text, or whole cycles of the effects.
+@MainActor
+struct SceneReel {
+    let scene: TextScene
+    let background: WallpaperBackground?
+    let pageColor: Color
+    let canvas: ExportCanvas
+    /// How long it runs.
+    let seconds: Double
+    /// How much the effects' clock is stretched so whole cycles fit.
+    private let effectScale: Double
+    private let backdrop: (image: CGImage, crop: WallpaperCrop)?
+
+    init(scene: TextScene, background: WallpaperBackground?, pageColor: Color, canvas: ExportCanvas) async {
+        self.scene = scene
+        self.background = background
+        self.pageColor = pageColor
+        self.canvas = canvas
+        (seconds, effectScale) = GIFMaker.timing(for: scene, canvas: canvas.points)
+        backdrop = await GIFMaker.backdrop(for: background)
+    }
+
+    /// The picture part of the way through, 0..<1.
+    func picture(at part: Double) -> CGImage? {
+        let time = part * seconds
+        let frame = SceneFrame(effectTime: time * scene.effects.speed * effectScale, motionTime: time * scene.motionSpeed)
+        return GIFMaker.renderFrame(scene: scene, frame: frame, background: background, backdrop: backdrop,
+                                    pageColor: pageColor, canvas: canvas)
+    }
 }
 
 /// Draws the current text, with its background, effects and movement, as an animated GIF that
 /// loops without a jump: one full trip across for moving text, or whole cycles of the effects.
 @MainActor
 enum GIFMaker {
-    /// Motion blur: how much of each picture's time the shutter is open, as film cameras do.
-    private static let shutter = 0.5
     /// Long trips are cut short here, to keep the file a sensible size.
     static let longestSeconds = 20.0
 
-    /// A finished export: a GIF, or a still picture (see `StillImageMaker`).
+    /// A finished export: a GIF, a video (see `VideoMaker`) or a still picture (see `StillImageMaker`).
     struct Result: Identifiable {
         let id = UUID()
         let data: Data
@@ -106,24 +141,14 @@ enum GIFMaker {
     }
 
     /// Makes the GIF. `screen` is the shape it's drawn at (the window or screen, in points);
-    /// `motionBlur` smears what moves, like a camera; it takes longer, as each picture is drawn
-    /// several times. `progress` is told how far along it is, 0...1. Returns nil if cancelled or
-    /// it failed.
+    /// `progress` is told how far along it is, 0...1. Returns nil if cancelled or it failed.
     static func make(scene: TextScene, background: WallpaperBackground?, pageColor: Color, screen: CGSize,
-                     size: GIFSize, frameRate: GIFFrameRate, motionBlur: Bool, progress: @escaping (Double) -> Void) async -> Result? {
+                     size: GIFSize, frameRate: ExportFrameRate, progress: @escaping (Double) -> Void) async -> Result? {
         guard let canvas = ExportCanvas(area: screen, size: size) else { return nil }
-
-        let (duration, effectPeriodScale, pixelsPerSecond) = timing(for: scene, canvas: canvas.points, frameRate: frameRate)
-        let frameCount = max(1, Int((duration * Double(frameRate.rawValue)).rounded()))
+        let reel = await SceneReel(scene: scene, background: background, pageColor: pageColor, canvas: canvas)
+        let frameCount = max(1, Int((reel.seconds * Double(frameRate.rawValue)).rounded()))
         // The movement is fitted to the time the pictures really take, so the loop has no jump
         let loopHundredths = Double(max(1, frameRate.hundredths(at: frameCount)))
-        let shutterSeconds = shutter / Double(frameRate.rawValue)
-        // Enough moments, a couple of pixels apart, that fast text smears instead of showing copies
-        let travel = pixelsPerSecond * shutterSeconds * canvas.scale
-        let samples = motionBlur ? min(max(Int((travel / 2).rounded(.up)), 8), 32) : 1
-        let blender = samples > 1 ? FrameBlender(width: canvas.width, height: canvas.height) : nil
-        if samples > 1, blender == nil { return nil }
-        let backdrop = await backdrop(for: background)
 
         var writer = GIFWriter(width: canvas.width, height: canvas.height)
         // Pictures being compressed, in order; a few at a time, as each waits uncompressed
@@ -142,25 +167,9 @@ enum GIFMaker {
         for index in 0..<frameCount {
             let start = frameRate.hundredths(at: index)
             let hundredths = frameCount > 1 ? frameRate.hundredths(at: index + 1) - start : 0
-            var picture: CGImage?
-            for sample in 0..<samples {
-                if Task.isCancelled { return nil }
-                let seconds = Double(start) / loopHundredths * duration
-                    + shutterSeconds * Double(sample) / Double(samples)
-                let frame = SceneFrame(effectTime: seconds * scene.effects.speed * effectPeriodScale,
-                                       motionTime: seconds * scene.motionSpeed)
-                // Each drawing is let go before the next, as a 4K one takes 30 MB or more
-                let isDrawn = autoreleasepool {
-                    guard let image = renderFrame(scene: scene, frame: frame, background: background, backdrop: backdrop,
-                                                  pageColor: pageColor, canvas: canvas) else { return false }
-                    if let blender { blender.add(image) } else { picture = image }
-                    return true
-                }
-                guard isDrawn else { return nil }
-                if size.isBig { await Task.yield() }
-            }
-            if let blender { picture = blender.average() }
-            guard let picture else { return nil }
+            if Task.isCancelled { return nil }
+            // Each drawing is let go before long, as a 4K one takes 30 MB or more
+            guard let picture = autoreleasepool(invoking: { reel.picture(at: Double(start) / loopHundredths) }) else { return nil }
             compressing.append(Task.detached(priority: .userInitiated) {
                 Task.isCancelled ? nil : autoreleasepool { GIFWriter.picture(picture, hundredths: hundredths) }
             })
@@ -229,12 +238,9 @@ enum GIFMaker {
         return safe.isEmpty ? "TextFullScreen" : String(safe.prefix(40))
     }
 
-    /// How long the GIF runs, how much the effects' clock is stretched so whole cycles fit, and
-    /// how fast moving text goes.
-    private static func timing(for scene: TextScene, canvas: CGSize,
-                               frameRate: GIFFrameRate) -> (seconds: Double, effectScale: Double, pixelsPerSecond: Double) {
+    /// How long the GIF or video runs, and how much the effects' clock is stretched so whole cycles fit.
+    static func timing(for scene: TextScene, canvas: CGSize) -> (seconds: Double, effectScale: Double) {
         var seconds: Double
-        var pixelsPerSecond = 0.0
         switch scene.mode {
         case .moving:
             // One trip across, worked out from the layout
@@ -244,7 +250,6 @@ enum GIFMaker {
             if let layout {
                 let renderer = SceneRenderer(scene: scene, layout: layout, frame: SceneFrame(), canvasSize: canvas)
                 seconds = renderer.loopSeconds / max(scene.motionSpeed, 0.01)
-                pixelsPerSecond = Double(renderer.loopLength) / max(seconds, 0.01)
             } else {
                 seconds = 3
             }
@@ -257,14 +262,14 @@ enum GIFMaker {
         let period = effectPeriod(scene.effects) / max(scene.effects.speed, 0.01)
         if seconds == 0 {
             // Still text: a few seconds of the effect, or a single picture
-            guard period > 0 else { return (1 / Double(frameRate.rawValue), 1, 0) }
+            guard period > 0 else { return (1 / Double(ExportFrameRate.standard.rawValue), 1) }
             seconds = period * max(1, (3 / period).rounded())
         }
         seconds = min(seconds, longestSeconds)
-        guard period > 0 else { return (seconds, 1, pixelsPerSecond) }
+        guard period > 0 else { return (seconds, 1) }
         // Stretch the effect a little so a whole number of cycles fills the GIF
         let cycles = max(1, (seconds / period).rounded())
-        return (seconds, (cycles * period) / seconds, pixelsPerSecond)
+        return (seconds, (cycles * period) / seconds)
     }
 
     /// One cycle of the blink and animation, in seconds at normal speed; 0 when nothing repeats.
@@ -287,68 +292,6 @@ enum GIFMaker {
     }
 }
 
-/// Averages several drawings of one picture, for motion blur. Sums are kept as floating point, so
-/// many faint copies add up without banding. Rows are shared out between the processor's cores.
-nonisolated private final class FrameBlender {
-    private let context: CGContext
-    private let drawing: UnsafeMutablePointer<UInt8>
-    private let sums: UnsafeMutableBufferPointer<Float>
-    private let rowLength: Int
-    private var added = 0
-
-    init?(width: Int, height: Int) {
-        rowLength = width * 4
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: rowLength,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
-              let drawing = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        self.context = context
-        self.drawing = drawing
-        sums = .allocate(capacity: rowLength * height)
-        sums.initialize(repeating: 0)
-    }
-
-    deinit { sums.deallocate() }
-
-    func add(_ image: CGImage) {
-        context.draw(image, in: CGRect(x: 0, y: 0, width: context.width, height: context.height))
-        forEachBand { drawing, sums, count in
-            withUnsafeTemporaryAllocation(of: Float.self, capacity: count) { values in
-                vDSP_vfltu8(drawing, 1, values.baseAddress!, 1, vDSP_Length(count))
-                vDSP_vadd(sums, 1, values.baseAddress!, 1, sums, 1, vDSP_Length(count))
-            }
-        }
-        added += 1
-    }
-
-    /// The average of what was added, ready to start on the next picture.
-    func average() -> CGImage? {
-        guard added > 0 else { return nil }
-        let total = Float(added)
-        forEachBand { drawing, sums, count in
-            var total = total
-            vDSP_vsdiv(sums, 1, &total, sums, 1, vDSP_Length(count))
-            vDSP_vfixru8(sums, 1, drawing, 1, vDSP_Length(count))
-            vDSP_vclr(sums, 1, vDSP_Length(count))
-        }
-        added = 0
-        return context.makeImage()
-    }
-
-    /// Calls `work` with a few rows at a time, on several cores at once: the drawing's bytes, the
-    /// sums beside them, and how many there are.
-    private func forEachBand(_ work: @Sendable (UnsafeMutablePointer<UInt8>, UnsafeMutablePointer<Float>, Int) -> Void) {
-        let height = context.height, rowLength = rowLength, rows = 16
-        // Each band is its own part of the memory, so they can't get in each other's way
-        nonisolated(unsafe) let drawing = drawing
-        nonisolated(unsafe) let sums = sums.baseAddress!
-        DispatchQueue.concurrentPerform(iterations: (height + rows - 1) / rows) { band in
-            let start = band * rows * rowLength
-            work(drawing + start, sums + start, min(rows, height - band * rows) * rowLength)
-        }
-    }
-}
-
 extension WallpaperBackground {
     var isCamera: Bool {
         if case .camera = self { return true }
@@ -359,9 +302,9 @@ extension WallpaperBackground {
 // MARK: - Saving
 
 #if os(macOS)
-/// An exported GIF or still picture for the Mac's save panel.
+/// An exported GIF, video or still picture for the Mac's save panel.
 struct ExportDocument: FileDocument {
-    static let readableContentTypes: [UTType] = [.gif, .png, .jpeg, .svg]
+    static let readableContentTypes: [UTType] = [.gif, .mpeg4Movie, .png, .jpeg, .svg]
     var data: Data
 
     init(data: Data) { self.data = data }

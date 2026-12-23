@@ -520,7 +520,8 @@ struct DisplaySettings: nonisolated DynamicProperty {
         #endif
 
         // Choices kept by single pages: Export's options, and the color pad's tab and slider kind
-        for key in ["exportFormat", "gifSize", "gifFrameRate", "gifMotionBlur", "colorPadTab", "colorPadSliderMode"] {
+        for key in ["exportFormat", "movingExportFormat", "gifSize", "gifFrameRate", "videoFrameRate", "videoCodec",
+                    "colorPadTab", "colorPadSliderMode"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         // And the texts shown, kept for Show Last Text and offered in Spotlight and Siri

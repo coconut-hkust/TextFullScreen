@@ -137,7 +137,7 @@ enum CommandLineReader {
                 throw UsageError("Unknown slots command \"\(other)\". Use list, load or save.")
             }
         case "export":
-            let args = try Arguments(arguments, valued: ["format", "size", "output", "o", "fps"], switches: ["motion-blur"])
+            let args = try Arguments(arguments, valued: ["format", "size", "output", "o", "fps", "codec"], switches: [])
             guard args.words.isEmpty else { throw UsageError("export takes only options, e.g. -o hello.png") }
             let output = args.value("output") ?? args.value("o")
             let format = try exportFormat(named: args.value("format"), output: output)
@@ -155,8 +155,13 @@ enum CommandLineReader {
                 }
                 frameRate = value
             }
+            var codec: AgentVideoCodec?
+            if let name = args.value("codec") {
+                guard let value = AgentVideoCodec(name: name) else { throw UsageError("--codec must be h265 or h264.") }
+                codec = value
+            }
             return Invocation(command: AgentCommand(action: .export, format: format, size: size, frameRate: frameRate,
-                                                    motionBlur: args.has("motion-blur") ? true : nil), output: output)
+                                                    codec: codec), output: output)
         default:
             throw UsageError("Unknown command \"\(subcommand)\". See `textfullscreen help`.")
         }
@@ -195,8 +200,8 @@ enum Runner {
         let command = invocation.command
         if let error = command.style?.validationError() { return .failure(error) }
         var client = AppClient()
-        // A GIF of moving text takes a while to draw, and a big or blurred one longer
-        let isSlow = command.motionBlur == true || [nil, .screen, .twoK, .fourK].contains(command.size)
+        // Moving text takes a while to draw, and big pictures longer
+        let isSlow = [nil, .screen, .twoK, .fourK].contains(command.size)
         client.timeout = timeout ?? (command.action == .export ? (isSlow ? 900 : 120) : 10)
 
         let response: AgentResponse
@@ -289,12 +294,13 @@ enum Help {
       slots save <1-3> [--with-text]
                           Save the current settings into a slot, with the text if asked.
       export [-o <path>] [--size small|medium|large|screen|2k|4k]
-             [--format gif|png|jpeg|svg] [--fps 10|15|24|30|50] [--motion-blur]
-                          Save what's shown: a GIF if the text moves or is animated, or else a
-                          PNG, JPEG or SVG. The format comes from the path's ending if not given
+             [--format gif|mp4|png|jpeg|svg] [--fps <number>] [--codec h265|h264]
+                          Save what's shown: a GIF or MP4 if the text moves or is animated, or
+                          else a PNG, JPEG or SVG. The format comes from the path's ending if not given
                           (default ./TextFullScreen.gif for moving text, .png for still text).
                           --size is the whole screen's pixels (screen) if not given.
-                          --fps (default 30) and --motion-blur are for GIFs; --size isn't for SVG.
+                          --fps is 10, 15, 24, 30 (default) or 50 for GIF, also 60, 100 or 120 for
+                          MP4. --codec is for MP4 (default h265). --size isn't for SVG.
       pair                Ask the app to allow this tool. Done by itself the first time;
                           needed again after Reset Token in Settings.
       mcp                 Run a Model Context Protocol server on standard input and output.

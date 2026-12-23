@@ -1,6 +1,6 @@
 # Command line and MCP server
 
-`textfullscreen` is a command-line tool inside the TextFullScreen Mac app. It shows text, changes settings, loads saved slots and exports GIF, PNG, JPEG and SVG pictures. It's also a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server, so AI agents such as Claude Code can do the same.
+`textfullscreen` is a command-line tool inside the TextFullScreen Mac app. It shows text, changes settings, loads saved slots and exports GIF, PNG, JPEG and SVG pictures and MP4 videos. It's also a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server, so AI agents such as Claude Code can do the same.
 
 It works on the Mac only. The tool opens the app if it isn't running. Commands use the window that's already open, and are carried out one at a time in the order they arrive. Commands that show something open a window only if there's none.
 
@@ -42,13 +42,13 @@ textfullscreen [--json] [--timeout <seconds>] <command> [options]
 | `slots` | Lists the saved settings slots. |
 | `slots load <1-3>` | Loads a slot. |
 | `slots save <1-3> [--with-text]` | Saves the current settings into a slot, replacing what was there. |
-| `export [-o <path>] [--size small\|medium\|large\|screen\|2k\|4k] [--format gif\|png\|jpeg\|svg] [--fps 10\|15\|24\|30\|50] [--motion-blur]` | Saves what's shown. Text that moves, blinks or is animated can only be saved as a GIF, and still text only as PNG, JPEG or SVG. Without `--format`, the path's ending decides. The default is `./TextFullScreen.gif` for moving text and `./TextFullScreen.png` for still text. `--fps` (30 by default) and `--motion-blur` are for GIFs. `--size` is the long side: 480, 720, 1080, 2560 or 3840 pixels, or with `screen` (the default) the exact pixels of the whole screen. A GIF above `large` can take minutes and be very big. `--size` makes no difference to an SVG, which stays sharp at any size. An existing file is replaced. |
+| `export [-o <path>] [--size small\|medium\|large\|screen\|2k\|4k] [--format gif\|mp4\|png\|jpeg\|svg] [--fps <number>] [--codec h265\|h264]` | Saves what's shown. Text that moves, blinks or is animated can only be saved as a GIF or MP4, and still text only as PNG, JPEG or SVG. Without `--format`, the path's ending decides. The default is `./TextFullScreen.gif` for moving text and `./TextFullScreen.png` for still text. `--fps` is `10`, `15`, `24`, `30` (the default) or `50` for a GIF, and also `60`, `100` or `120` for an MP4. `--codec` is for MP4: `h265` (the default, smaller files) or `h264` (plays on more devices). `--size` is the long side: 480, 720, 1080, 2560 or 3840 pixels, or with `screen` (the default) the exact pixels of the whole screen. A long GIF above `large` can be very big. `--size` makes no difference to an SVG, which stays sharp at any size. An existing file is replaced. |
 | `pair` | Asks the app to allow the tool. |
 | `mcp` | Runs the MCP server. |
 | `help [style]` | Help, or the list of style options. |
 | `--version` | The version of the app the tool belongs to. |
 
-`--json` prints the answer as JSON. `--timeout` sets how long to wait for the app: 10 seconds by default, or 120 for `export` (900 for blurred ones or those above `large`). Both go before the command; `--json` may also go last. Put `--` before text that starts with a dash.
+`--json` prints the answer as JSON. `--timeout` sets how long to wait for the app: 10 seconds by default, or 120 for `export` (900 above `large`). Both go before the command; `--json` may also go last. Put `--` before text that starts with a dash.
 
 ### Style options
 
@@ -90,7 +90,8 @@ textfullscreen style --moving on --direction left --speed 1.5
 textfullscreen --json status
 textfullscreen export -o ~/Desktop/hello.png --size large
 textfullscreen export -o ~/Desktop/hello.svg
-textfullscreen export -o ~/Desktop/hello.gif --fps 50 --motion-blur
+textfullscreen export -o ~/Desktop/hello.gif --fps 50
+textfullscreen export -o ~/Desktop/hello.mp4 --fps 60 --codec h264
 ```
 
 ### Exit status

@@ -222,25 +222,31 @@ enum AgentBridge {
         let size = command.size.flatMap { GIFSize(rawValue: $0.rawValue) } ?? .standard
         var screen = AppRouter.shared.displaySize
         if screen.width < 1 || screen.height < 1 { screen = CGSize(width: 1280, height: 800) }
-        // The same choice as on the Export page: GIF for what moves, still pictures for what doesn't
+        // The same choice as on the Export page: GIF or MP4 for what moves, still pictures for what doesn't
         let format = command.format ?? (scene.isAnimated ? .gif : .png)
-        guard (format == .gif) == scene.isAnimated else {
+        guard format.isMoving == scene.isAnimated else {
             return AgentResponse(id: id, ok: false, error: scene.isAnimated
-                ? "The text is moving or animated, so it can only be exported as a GIF."
-                : "The text is still, so it can be exported as PNG, JPEG or SVG, not as a GIF.")
+                ? "The text is moving or animated, so it can only be exported as a GIF or MP4."
+                : "The text is still, so it can be exported as PNG, JPEG or SVG, not as a GIF or MP4.")
+        }
+        let frameRate = command.frameRate.flatMap { ExportFrameRate(rawValue: $0.rawValue) } ?? .standard
+        guard format != .gif || ExportFrameRate.gifRates.contains(frameRate) else {
+            return AgentResponse(id: id, ok: false, error: "GIFs can't show more than 50 pictures a second. Export an MP4 for \(frameRate.rawValue) fps.")
         }
         let pageColor: Color = scene.pageIsDark ? .black : .white
         let result: GIFMaker.Result? = if let still = StillImageFormat(rawValue: format.rawValue) {
             await StillImageMaker.make(scene: scene, background: settings.activeBackground, pageColor: pageColor,
                                        screen: screen, size: size, format: still)
+        } else if format == .mp4 {
+            await VideoMaker.make(scene: scene, background: settings.activeBackground, pageColor: pageColor, screen: screen,
+                                  size: size, frameRate: frameRate,
+                                  codec: command.codec.flatMap { VideoCodec(rawValue: $0.rawValue) } ?? .standard) { _ in }
         } else {
             await GIFMaker.make(scene: scene, background: settings.activeBackground, pageColor: pageColor,
-                                screen: screen, size: size,
-                                frameRate: command.frameRate.flatMap { GIFFrameRate(rawValue: $0.rawValue) } ?? .standard,
-                                motionBlur: command.motionBlur ?? false) { _ in }
+                                screen: screen, size: size, frameRate: frameRate) { _ in }
         }
-        guard let result else { return AgentResponse(id: id, ok: false, error: "The picture couldn't be made.") }
-        return AgentResponse(id: id, ok: true, message: "Made the picture.", exportData: result.data, format: format)
+        guard let result else { return AgentResponse(id: id, ok: false, error: "The file couldn't be made.") }
+        return AgentResponse(id: id, ok: true, message: "Made the file.", exportData: result.data, format: format)
     }
 
     // MARK: Window

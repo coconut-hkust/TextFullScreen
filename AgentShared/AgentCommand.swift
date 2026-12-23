@@ -162,14 +162,18 @@ nonisolated struct AgentCommand: Codable, Sendable {
     var format: AgentExportFormat? = nil
     /// Export: how big the picture is. Not used for SVG.
     var size: AgentExportSize? = nil
-    /// Export, GIF only: pictures a second, and whether what moves is blurred.
+    /// Export, GIF and MP4 only: pictures a second.
     var frameRate: AgentExportFrameRate? = nil
-    var motionBlur: Bool? = nil
+    /// Export, MP4 only: how it's compressed.
+    var codec: AgentVideoCodec? = nil
 }
 
-/// The picture formats Export can make.
+/// The formats Export can make.
 nonisolated enum AgentExportFormat: String, Codable, Sendable, CaseIterable {
-    case gif, png, jpeg, svg
+    case gif, mp4, png, jpeg, svg
+
+    /// True for the formats that show movement, which moving text needs and still text can't have.
+    var isMoving: Bool { self == .gif || self == .mp4 }
 
     /// The format a file's name asks for ("jpg" too), or nil if it isn't one of these.
     init?(name: String) {
@@ -191,9 +195,23 @@ nonisolated enum AgentExportSize: String, Codable, Sendable, CaseIterable {
     static var list: String { allCases.map(\.rawValue).joined(separator: ", ") }
 }
 
-/// How many pictures a second an exported GIF shows, as in Settings ▸ Advanced ▸ Export.
+/// How an exported MP4 is compressed.
+nonisolated enum AgentVideoCodec: String, Codable, Sendable, CaseIterable {
+    case h265, h264
+
+    /// The codec by any of its usual names, such as "hevc" or "H.264".
+    init?(name: String) {
+        switch name.lowercased().replacingOccurrences(of: ".", with: "") {
+        case "h265", "hevc": self = .h265
+        case "h264", "avc": self = .h264
+        default: return nil
+        }
+    }
+}
+
+/// How many pictures a second an exported GIF (up to 50) or MP4 shows, as in Settings ▸ Advanced ▸ Export.
 nonisolated enum AgentExportFrameRate: Int, Codable, Sendable, CaseIterable {
-    case fps10 = 10, fps15 = 15, fps24 = 24, fps30 = 30, fps50 = 50
+    case fps10 = 10, fps15 = 15, fps24 = 24, fps30 = 30, fps50 = 50, fps60 = 60, fps100 = 100, fps120 = 120
 
     static var list: String { allCases.map { "\($0.rawValue)" }.joined(separator: ", ") }
 }
